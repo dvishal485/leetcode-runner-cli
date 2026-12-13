@@ -69,7 +69,8 @@ pub enum Commands {
     /// Save a question as HTML
     #[command(visible_alias = "-q")]
     Question {
-        /// Question name
+        /// Question number, title slug, or URL (e.g., 875, #875, koko-eating-bananas, or https://leetcode.com/problems/koko-eating-bananas/)
+        #[arg(value_name = "QUESTION")]
         question_name: String,
         /// Flag to not save the boilerplate code
         #[arg(short, long)]
@@ -160,5 +161,45 @@ mod tests {
             "--disable-auto-refresh",
         ])
         .is_err());
+    }
+
+    #[test]
+    fn question_cli_flags_and_alias_parse() {
+        let cli = Cli::try_parse_from(["leetcode-runner-cli", "-q", "875"]).unwrap();
+        match cli.command {
+            Some(Commands::Question {
+                question_name,
+                no_code_save,
+            }) => {
+                assert_eq!(question_name, "875");
+                assert!(!no_code_save);
+            }
+            _ => panic!("expected Question"),
+        }
+
+        let cli = Cli::try_parse_from(["leetcode-runner-cli", "-q", "#875", "--no-code-save"])
+            .unwrap();
+        match cli.command {
+            Some(Commands::Question {
+                question_name,
+                no_code_save,
+            }) => {
+                assert_eq!(question_name, "#875");
+                assert!(no_code_save);
+            }
+            _ => panic!("expected Question"),
+        }
+
+        let cli = Cli::try_parse_from(["leetcode-runner-cli", "question", "Two Sum"]).unwrap();
+        match cli.command {
+            Some(Commands::Question {
+                question_name,
+                no_code_save,
+            }) => {
+                assert_eq!(question_name, "Two Sum");
+                assert!(!no_code_save);
+            }
+            _ => panic!("expected Question"),
+        }
     }
 }

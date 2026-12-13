@@ -76,6 +76,10 @@ impl LeetCode<Unauthorized> {
 }
 
 impl LeetCode<Authorized> {
+    pub fn http_client(&self) -> &reqwest::blocking::Client {
+        &self.client
+    }
+
     pub fn auth_config(&self) -> AuthConfig {
         self.config.borrow().clone()
     }

@@ -5,6 +5,7 @@ use crate::auth::scheduler::{disable_auto_refresh, enable_auto_refresh, schedule
 use crate::auth::storage::{format_unix_utc, CredentialStore};
 use crate::auth::verify_or_login;
 use crate::file_parser::codefile::CodeFile;
+use crate::question_resolver::resolve_question_to_slug;
 use crate::utils::{execute_testcases, pack, submit};
 
 use clap::Parser;
@@ -16,6 +17,7 @@ mod args;
 mod auth;
 mod file_parser;
 mod handlers;
+mod question_resolver;
 mod utils;
 
 const GIT_README: &str = "README.md";
@@ -55,24 +57,13 @@ fn main() -> Result<()> {
             question_name,
             no_code_save,
         } => {
-            let question_name = if let Some(idx) = question_name.find("leetcode.com/problems/") {
-                let question_title = question_name[idx..]
-                    .split_whitespace()
-                    .next()
-                    .expect("Should be Some since the find method succeed")
-                    .split('/')
-                    .nth(2)
-                    .ok_or_else(|| eyre::eyre!("Invalid link, expected question identifier"))?;
-                question_title
-            } else {
-                &question_name
-            };
+            let slug = resolve_question_to_slug(lc.http_client(), &question_name)?;
             if !no_code_save {
-                lc.save_boiler_code(question_name)?;
+                lc.save_boiler_code(&slug)?;
             }
 
-            let question = lc.question_content(question_name)?;
-            let filename = format!("{}.html", question_name);
+            let question = lc.question_content(&slug)?;
+            let filename = format!("{}.html", slug);
             // save to filename
             std::fs::write(&filename, question.content)?;
             println!("Saved question as HTML to {}", filename.cyan());

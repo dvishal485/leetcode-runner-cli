@@ -173,7 +173,7 @@ leetcode-runner-cli [COMMAND] [OPTIONS]
 | :------ | :---- | :---------- | :------ |
 | `auth` | `-a` | Authenticate and manage the stored session | `--login`, `--status`, `--refresh`, `--logout`, `--browser`, `--enable-auto-refresh`, `--disable-auto-refresh` |
 | `daily-challenge` | `-d` | Fetch today's daily challenge | `--no-code-save` |
-| `question` | `-q` | Fetch a question by title slug or LeetCode URL | `QUESTION_NAME`, `--no-code-save` |
+| `question` | `-q` | Fetch a question by number, title slug, or LeetCode URL | `[QUESTION]`, `--no-code-save` |
 | `run` | `-r` | Execute code with default or custom testcases | `--file`, `--testcase-file` |
 | `submit` | `-s` | Run testcases, then submit if all pass | `--file`, `--testcase-file` |
 | `fast-submit` | `-fs` | Submit without a testcase run | `--file` |
@@ -266,6 +266,10 @@ leetcode-runner-cli submit --testcase-file testcase.txt
 ## Fetching questions
 
 ```bash
+# By question number
+leetcode-runner-cli -q 875
+leetcode-runner-cli question "#875"
+
 # By title slug
 leetcode-runner-cli question koko-eating-bananas
 
