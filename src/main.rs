@@ -148,6 +148,7 @@ fn handle_auth(store: CredentialStore, args: AuthArgs) -> Result<()> {
         config.username = None;
         config.expires_at = None;
         config.last_verified_at = None;
+        config.user_agent = None;
         config.auto_refresh_enabled = false;
         store.save_config(&config)?;
 

@@ -130,11 +130,12 @@ pub fn refresh_session_silent(store: &CredentialStore) -> Result<RefreshOutcome>
         &browser_path,
         true,
         false,
+        config.user_agent.as_deref(),
         HEADLESS_CDP_TIMEOUT,
     );
 
     let (mut new_secrets, new_expires) = match cdp_result {
-        Ok(res) => res,
+        Ok(session) => (session.secrets, session.expires_at),
         Err(_) => return Ok(RefreshOutcome::SessionExpired),
     };
 

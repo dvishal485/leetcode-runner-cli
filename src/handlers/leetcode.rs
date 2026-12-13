@@ -5,7 +5,7 @@ use reqwest::header::{COOKIE, HeaderMap, HeaderValue, ORIGIN, REFERER, USER_AGEN
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
-use crate::auth::cdp::{CHROME_USER_AGENT, verify_session_with_graphql};
+use crate::auth::cdp::{valid_user_agent_header, verify_session_with_graphql};
 use crate::auth::storage::{
     AuthConfig, CredentialStore, SessionSecrets, harvest_set_cookie_headers,
 };
@@ -57,7 +57,9 @@ impl LeetCode<Unauthorized> {
         config: AuthConfig,
     ) -> Result<LeetCode<Authorized>> {
         let mut headers = HeaderMap::with_capacity(3);
-        headers.insert(USER_AGENT, HeaderValue::from_static(CHROME_USER_AGENT));
+        if let Some(ua) = valid_user_agent_header(config.user_agent.as_deref()) {
+            headers.insert(USER_AGENT, ua);
+        }
         headers.insert(ORIGIN, HeaderValue::from_static("https://leetcode.com"));
         headers.insert(REFERER, HeaderValue::from_static("https://leetcode.com/"));
 
@@ -137,21 +139,26 @@ impl LeetCode<Authorized> {
     where
         F: Fn(&reqwest::blocking::Client) -> reqwest::blocking::RequestBuilder,
     {
-        let (cookie_header, csrf) = {
+        let (cookie_header, csrf, user_agent) = {
             let secrets_guard = self.secrets.borrow();
             let secrets = secrets_guard
                 .as_ref()
                 .ok_or_else(|| eyre::eyre!("No active LeetCode session"))?;
+            let ua = valid_user_agent_header(self.config.borrow().user_agent.as_deref());
             (
                 CredentialStore::to_cookie_header(secrets),
                 secrets.csrftoken.clone(),
+                ua,
             )
         };
 
-        let resp = build(&self.client)
+        let mut req = build(&self.client)
             .header(COOKIE, cookie_header)
-            .header("x-csrftoken", csrf)
-            .send()?;
+            .header("x-csrftoken", csrf);
+        if let Some(ua) = user_agent {
+            req = req.header(USER_AGENT, ua);
+        }
+        let resp = req.send()?;
 
         self.harvest_response(resp.headers());
         Ok(resp)

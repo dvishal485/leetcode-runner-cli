@@ -38,6 +38,8 @@ pub struct AuthConfig {
     pub last_verified_at: Option<i64>,
     pub browser_path: Option<PathBuf>,
     #[serde(default)]
+    pub user_agent: Option<String>,
+    #[serde(default)]
     pub auto_refresh_enabled: bool,
     #[serde(default = "default_refresh_interval_days")]
     pub refresh_interval_days: u64,
@@ -54,6 +56,7 @@ impl Default for AuthConfig {
             expires_at: None,
             last_verified_at: None,
             browser_path: None,
+            user_agent: None,
             auto_refresh_enabled: false,
             refresh_interval_days: DEFAULT_REFRESH_INTERVAL_DAYS,
         }
@@ -350,12 +353,27 @@ mod tests {
             expires_at: Some(1_767_000_000),
             last_verified_at: Some(1_765_600_000),
             browser_path: Some(PathBuf::from("/usr/bin/chromium")),
+            user_agent: Some(
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36".to_string(),
+            ),
             auto_refresh_enabled: true,
             refresh_interval_days: 5,
         };
         store.save_config(&cfg).unwrap();
         let reloaded = store.load_config().unwrap();
         assert_eq!(reloaded, cfg);
+
+        // Legacy config without `user_agent` deserializes with `user_agent: None`
+        let legacy_json = r#"{
+            "username": "dvishal485",
+            "expires_at": null,
+            "last_verified_at": null,
+            "browser_path": null,
+            "auto_refresh_enabled": false,
+            "refresh_interval_days": 3
+        }"#;
+        let legacy: AuthConfig = serde_json::from_str(legacy_json).unwrap();
+        assert_eq!(legacy.user_agent, None);
 
         let _ = std::fs::remove_dir_all(&root);
     }

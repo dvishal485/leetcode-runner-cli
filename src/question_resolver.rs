@@ -5,11 +5,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use color_eyre::eyre::{self, Context, Result, bail};
 use directories::ProjectDirs;
-use reqwest::header::{CONTENT_TYPE, ORIGIN, REFERER, USER_AGENT};
+use reqwest::header::{CONTENT_TYPE, ORIGIN, REFERER};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::auth::cdp::CHROME_USER_AGENT;
 use crate::auth::storage::now_unix_secs;
 
 const CACHE_FILE_NAME: &str = "problem_index.json";
@@ -202,7 +201,6 @@ pub fn fetch_problem_index_rest(
 ) -> Result<HashMap<u32, String>> {
     let resp = client
         .get(REST_PROBLEMS_URL)
-        .header(USER_AGENT, CHROME_USER_AGENT)
         .send()
         .wrap_err("Failed to fetch problem index from LeetCode REST API")?;
 
@@ -281,7 +279,6 @@ pub fn lookup_number_graphql(
 
     let resp = client
         .post(GRAPHQL_URL)
-        .header(USER_AGENT, CHROME_USER_AGENT)
         .header(ORIGIN, "https://leetcode.com")
         .header(REFERER, GRAPHQL_REFERER)
         .header(CONTENT_TYPE, "application/json")

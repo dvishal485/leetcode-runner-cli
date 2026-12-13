@@ -20,7 +20,29 @@ const LEETCODE_GRAPHQL_URL: &str = "https://leetcode.com/graphql";
 const CDP_STARTUP_TIMEOUT: Duration = Duration::from_secs(10);
 const CDP_POLL_INTERVAL: Duration = Duration::from_millis(750);
 const VERIFY_RECHECK_INTERVAL: Duration = Duration::from_secs(3);
-pub(crate) const CHROME_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+#[derive(Debug, Clone)]
+pub struct CdpSession {
+    pub secrets: SessionSecrets,
+    pub expires_at: Option<i64>,
+    pub user_agent: Option<String>,
+}
+
+pub(crate) fn valid_user_agent_header(
+    user_agent: Option<&str>,
+) -> Option<reqwest::header::HeaderValue> {
+    let trimmed = user_agent?.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    reqwest::header::HeaderValue::from_str(trimmed).ok()
+}
+
+fn parse_cdp_user_agent(version_result: &Value) -> Option<String> {
+    let raw = version_result.get("userAgent")?.as_str()?.trim();
+    valid_user_agent_header(Some(raw))?;
+    Some(raw.to_string())
+}
 
 #[derive(Debug, Clone)]
 pub struct UserStatus {
@@ -145,8 +167,9 @@ pub fn capture_session_via_cdp(
     browser_path: &Path,
     headless: bool,
     clear_existing: bool,
+    stored_user_agent: Option<&str>,
     timeout: Duration,
-) -> Result<(SessionSecrets, Option<i64>)> {
+) -> Result<CdpSession> {
     std::fs::create_dir_all(profile_dir).wrap_err_with(|| {
         format!(
             "Failed to create browser profile directory {}",
@@ -189,7 +212,9 @@ pub fn capture_session_via_cdp(
 
     let result = rt.block_on(poll_cdp_cookies(
         &ws_url,
+        headless,
         clear_existing,
+        stored_user_agent,
         timeout,
         &mut guard,
     ));
@@ -253,14 +278,28 @@ fn wait_for_cdp_ws_url(port: u16, guard: &mut ChildGuard, timeout: Duration) -> 
 
 async fn poll_cdp_cookies(
     ws_url: &str,
+    headless: bool,
     clear_existing: bool,
+    stored_user_agent: Option<&str>,
     timeout: Duration,
     guard: &mut ChildGuard,
-) -> Result<(SessionSecrets, Option<i64>)> {
+) -> Result<CdpSession> {
     let (mut ws, _) = connect_async(ws_url)
         .await
         .wrap_err("Failed to connect to browser CDP WebSocket")?;
     let mut next_id: u64 = 1;
+
+    let captured_user_agent = if headless {
+        None
+    } else {
+        send_cdp_command(&mut ws, &mut next_id, "Browser.getVersion", json!({}), guard)
+            .await
+            .ok()
+            .and_then(|res| parse_cdp_user_agent(&res))
+    };
+    let active_user_agent = captured_user_agent
+        .as_deref()
+        .or(stored_user_agent);
 
     if clear_existing {
         let _ = send_cdp_command(&mut ws, &mut next_id, "Network.enable", json!({}), guard).await?;
@@ -316,9 +355,13 @@ async fn poll_cdp_cookies(
                 last_checked = Some(secrets.clone());
                 last_check_at = Some(Instant::now());
 
-                match check_user_status_async(&http_client, &secrets).await {
+                match check_user_status_async(&http_client, &secrets, active_user_agent).await {
                     Ok(status) if status.is_signed_in => {
-                        return Ok((secrets, expires));
+                        return Ok(CdpSession {
+                            secrets,
+                            expires_at: expires,
+                            user_agent: captured_user_agent,
+                        });
                     }
                     Ok(_) => {
                         last_verify_err = None;
@@ -501,8 +544,9 @@ fn parse_user_status_response(status_code: u16, body: &str) -> Result<UserStatus
 async fn check_user_status_async(
     client: &reqwest::Client,
     secrets: &SessionSecrets,
+    user_agent: Option<&str>,
 ) -> Result<UserStatus> {
-    let resp = client
+    let mut req = client
         .post(LEETCODE_GRAPHQL_URL)
         .header(
             reqwest::header::COOKIE,
@@ -510,8 +554,11 @@ async fn check_user_status_async(
         )
         .header("x-csrftoken", &secrets.csrftoken)
         .header(reqwest::header::ORIGIN, "https://leetcode.com")
-        .header(reqwest::header::REFERER, "https://leetcode.com/")
-        .header(reqwest::header::USER_AGENT, CHROME_USER_AGENT)
+        .header(reqwest::header::REFERER, "https://leetcode.com/");
+    if let Some(ua) = valid_user_agent_header(user_agent) {
+        req = req.header(reqwest::header::USER_AGENT, ua);
+    }
+    let resp = req
         .json(&json!({ "query": "{ userStatus { isSignedIn username } }" }))
         .send()
         .await
@@ -533,7 +580,7 @@ pub fn verify_session_with_graphql(
         .timeout(Duration::from_secs(15))
         .build()?;
 
-    let resp = client
+    let mut req = client
         .post(LEETCODE_GRAPHQL_URL)
         .header(
             reqwest::header::COOKIE,
@@ -541,8 +588,11 @@ pub fn verify_session_with_graphql(
         )
         .header("x-csrftoken", &secrets.csrftoken)
         .header(reqwest::header::ORIGIN, "https://leetcode.com")
-        .header(reqwest::header::REFERER, "https://leetcode.com/")
-        .header(reqwest::header::USER_AGENT, CHROME_USER_AGENT)
+        .header(reqwest::header::REFERER, "https://leetcode.com/");
+    if let Some(ua) = valid_user_agent_header(config.user_agent.as_deref()) {
+        req = req.header(reqwest::header::USER_AGENT, ua);
+    }
+    let resp = req
         .json(&json!({ "query": "{ userStatus { isSignedIn username } }" }))
         .send()
         .wrap_err("Failed to reach LeetCode GraphQL API to verify session")?;
@@ -573,8 +623,19 @@ pub fn interactive_login_and_save(
     let profile_dir = store.browser_profile_dir();
     let timeout = Duration::from_secs(300);
 
-    let (mut secrets, expires) =
-        capture_session_via_cdp(&profile_dir, &browser_path, false, clear_existing, timeout)?;
+    let captured = capture_session_via_cdp(
+        &profile_dir,
+        &browser_path,
+        false,
+        clear_existing,
+        config.user_agent.as_deref(),
+        timeout,
+    )?;
+    let mut secrets = captured.secrets;
+    let expires = captured.expires_at;
+    if let Some(ua) = captured.user_agent {
+        config.user_agent = Some(ua);
+    }
 
     let (status, _) = verify_session_with_graphql(&mut secrets, &mut config)?;
     if !status.is_signed_in {
@@ -665,5 +726,23 @@ mod tests {
         assert!(!unauth.is_signed_in);
 
         assert!(parse_user_status_response(403, "Forbidden").is_err());
+    }
+
+    #[test]
+    fn parse_cdp_user_agent_extracts_valid_trimmed_header() {
+        let valid = json!({
+            "product": "Chrome/135.0.0.0",
+            "userAgent": "  Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/135.0.0.0 Safari/537.36  "
+        });
+        assert_eq!(
+            parse_cdp_user_agent(&valid).as_deref(),
+            Some(
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/135.0.0.0 Safari/537.36"
+            )
+        );
+
+        assert!(parse_cdp_user_agent(&json!({})).is_none());
+        assert!(parse_cdp_user_agent(&json!({ "userAgent": "   " })).is_none());
+        assert!(parse_cdp_user_agent(&json!({ "userAgent": "Bad\nHeader" })).is_none());
     }
 }
