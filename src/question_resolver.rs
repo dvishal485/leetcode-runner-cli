@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use directories::ProjectDirs;
-use eyre::{bail, Context, Result};
+use color_eyre::eyre::{self, bail, Context, Result};
 use reqwest::header::{CONTENT_TYPE, ORIGIN, REFERER, USER_AGENT};
 use serde::{Deserialize, Serialize};
 use serde_json::json;

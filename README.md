@@ -178,6 +178,7 @@ leetcode-runner-cli [COMMAND] [OPTIONS]
 | `submit` | `-s` | Run testcases, then submit if all pass | `--file`, `--testcase-file` |
 | `fast-submit` | `-fs` | Submit without a testcase run | `--file` |
 | `pack` | `-p` | Pack the solution and question description | `--file` |
+| `completions` | — | Generate shell completion scripts | `[SHELL]` (`bash`, `elvish`, `fish`, `powershell`, `zsh`) |
 
 ## Solution files
 

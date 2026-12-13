@@ -2,7 +2,7 @@ use std::fmt;
 
 use super::execution::*;
 use super::submission::*;
-use colored::Colorize;
+use color_eyre::owo_colors::OwoColorize;
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]

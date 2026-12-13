@@ -8,9 +8,10 @@ use crate::file_parser::codefile::CodeFile;
 use crate::question_resolver::resolve_question_to_slug;
 use crate::utils::{execute_testcases, pack, submit};
 
-use clap::Parser;
-use colored::Colorize;
-use eyre::{bail, Result};
+use clap::{CommandFactory, Parser};
+use clap_complete::aot::{generate, Shell};
+use color_eyre::eyre::{self, bail, Result};
+use color_eyre::owo_colors::OwoColorize;
 use handlers::leetcode::LeetCode;
 
 mod args;
@@ -24,10 +25,24 @@ const GIT_README: &str = "README.md";
 const DAILY_CHALLENGE: &str = "daily_challenge.html";
 
 fn main() -> Result<()> {
+    color_eyre::install()?;
+
     let cli = Cli::parse();
     let Some(command) = cli.command else {
         return Ok(());
     };
+
+    if let Commands::Completions { shell } = command {
+        let shell = shell.or_else(Shell::from_env).ok_or_else(|| {
+            eyre::eyre!(
+                "Could not detect shell from environment. Specify one explicitly: bash, elvish, fish, powershell, or zsh"
+            )
+        })?;
+        let mut cmd = Cli::command();
+        let bin_name = cmd.get_name().to_string();
+        generate(shell, &mut cmd, bin_name, &mut std::io::stdout());
+        return Ok(());
+    }
 
     let store = CredentialStore::new()?;
 
@@ -39,7 +54,7 @@ fn main() -> Result<()> {
     maybe_spawn_background_refresh(&lc.auth_config());
 
     match command {
-        Commands::Auth(_) => unreachable!(),
+        Commands::Auth(_) | Commands::Completions { .. } => unreachable!(),
         Commands::DailyChallenge { no_code_save } => {
             let daily_challenge = lc.get_daily_challenge()?;
             println!("Today's Daily Challenge:\n{}", daily_challenge);
@@ -92,7 +107,10 @@ fn main() -> Result<()> {
             if is_correct {
                 submit(&lc, code_file)?;
             } else {
-                bail!("Aborting submission due to failed testcase(s)".red().bold());
+                bail!(
+                    "{}",
+                    "Aborting submission due to failed testcase(s)".red().bold()
+                );
             }
         }
         Commands::Pack { file } => pack(&lc, file)?,

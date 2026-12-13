@@ -1,7 +1,7 @@
 use crate::handlers::leetcode::*;
 
-use colored::Colorize;
-use eyre::{bail, Context, Result};
+use color_eyre::eyre::{bail, Context, Result};
+use color_eyre::owo_colors::OwoColorize;
 
 const GRAPHQL_URL: &str = "https://leetcode.com/graphql";
 

@@ -1,4 +1,4 @@
-use eyre::Result;
+use color_eyre::eyre::{self, Result};
 
 use super::language::*;
 use std::{

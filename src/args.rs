@@ -1,10 +1,27 @@
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand};
+use clap::builder::styling::{AnsiColor, Effects, Styles};
+use clap::{Parser, Subcommand, ValueHint};
+use clap_complete::aot::Shell;
+
+const fn clap_styles() -> Styles {
+    Styles::styled()
+        .header(AnsiColor::Yellow.on_default().effects(Effects::BOLD))
+        .usage(AnsiColor::Yellow.on_default().effects(Effects::BOLD))
+        .literal(AnsiColor::Cyan.on_default().effects(Effects::BOLD))
+        .placeholder(AnsiColor::Cyan.on_default())
+        .valid(AnsiColor::Green.on_default().effects(Effects::BOLD))
+        .invalid(AnsiColor::Yellow.on_default().effects(Effects::BOLD))
+        .error(AnsiColor::Red.on_default().effects(Effects::BOLD))
+}
 
 #[derive(Parser)]
-#[command(version, arg_required_else_help = true)]
-#[command(propagate_version = true)]
+#[command(
+    version,
+    arg_required_else_help = true,
+    propagate_version = true,
+    styles = clap_styles()
+)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Option<Commands>,
@@ -25,7 +42,7 @@ pub struct AuthArgs {
     #[arg(long)]
     pub logout: bool,
     /// Save a custom Chromium-based browser binary path
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, value_name = "PATH", value_hint = ValueHint::FilePath)]
     pub browser: Option<PathBuf>,
     /// Enable OS-native periodic background session refresh
     #[arg(long, conflicts_with = "disable_auto_refresh")]
@@ -43,34 +60,35 @@ pub enum Commands {
     /// Executes code with testcases
     #[command(visible_alias = "-r")]
     Run {
-        #[arg(short, long)]
+        #[arg(short, long, value_hint = ValueHint::FilePath)]
         /// File to execute
         file: Option<PathBuf>,
-        #[arg(short, long)]
+        #[arg(short, long, value_hint = ValueHint::FilePath)]
         /// Testcases to run
-        testcase_file: Option<String>,
+        testcase_file: Option<PathBuf>,
     },
     /// Submits code to LeetCode
     #[command(visible_alias = "-fs")]
     FastSubmit {
-        #[arg(short, long)]
+        #[arg(short, long, value_hint = ValueHint::FilePath)]
         /// File to submit
         file: Option<PathBuf>,
     },
+    /// Runs testcases and submits code to LeetCode
     #[command(visible_alias = "-s")]
     Submit {
-        #[arg(short, long)]
+        #[arg(short, long, value_hint = ValueHint::FilePath)]
         /// File to submit
         file: Option<PathBuf>,
-        #[arg(short, long)]
+        #[arg(short, long, value_hint = ValueHint::FilePath)]
         /// Testcases to run
-        testcase_file: Option<String>,
+        testcase_file: Option<PathBuf>,
     },
     /// Save a question as HTML
     #[command(visible_alias = "-q")]
     Question {
         /// Question number, title slug, or URL (e.g., 875, #875, koko-eating-bananas, or https://leetcode.com/problems/koko-eating-bananas/)
-        #[arg(value_name = "QUESTION")]
+        #[arg(value_name = "QUESTION", value_hint = ValueHint::Other)]
         question_name: String,
         /// Flag to not save the boilerplate code
         #[arg(short, long)]
@@ -86,9 +104,15 @@ pub enum Commands {
     /// Packs the solution with the question into a directory
     #[command(visible_alias = "-p")]
     Pack {
-        #[arg(short, long)]
+        #[arg(short, long, value_hint = ValueHint::FilePath)]
         /// File to pack
         file: Option<PathBuf>,
+    },
+    /// Generate shell completions
+    Completions {
+        /// Target shell (auto-detected from $SHELL if omitted)
+        #[arg(value_enum)]
+        shell: Option<Shell>,
     },
 }
 
@@ -200,6 +224,51 @@ mod tests {
                 assert!(!no_code_save);
             }
             _ => panic!("expected Question"),
+        }
+    }
+
+    #[test]
+    fn cli_debug_assert() {
+        use clap::CommandFactory;
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn completions_subcommand_parses_and_generates() {
+        use clap::{CommandFactory, ValueEnum};
+        use clap_complete::aot::generate;
+
+        let cli = Cli::try_parse_from(["leetcode-runner-cli", "completions"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Commands::Completions { shell: None })
+        ));
+
+        for &shell in Shell::value_variants() {
+            let cli =
+                Cli::try_parse_from(["leetcode-runner-cli", "completions", &shell.to_string()])
+                    .unwrap();
+            match cli.command {
+                Some(Commands::Completions {
+                    shell: Some(parsed),
+                }) => assert_eq!(parsed, shell),
+                _ => panic!("expected Completions for {shell}"),
+            }
+
+            let mut cmd = Cli::command();
+            let bin_name = cmd.get_name().to_string();
+            let mut buf = Vec::new();
+            generate(shell, &mut cmd, bin_name, &mut buf);
+            let script = String::from_utf8(buf).expect("valid UTF-8 completion script");
+            assert!(!script.is_empty(), "empty completion script for {shell}");
+            assert!(
+                script.contains("leetcode-runner-cli"),
+                "completion script for {shell} missing binary name"
+            );
+            assert!(
+                script.contains("completions"),
+                "completion script for {shell} missing completions subcommand"
+            );
         }
     }
 }

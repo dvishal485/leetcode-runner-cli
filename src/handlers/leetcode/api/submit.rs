@@ -1,6 +1,6 @@
 use crate::handlers::leetcode::*;
 
-use eyre::{bail, Context, Result};
+use color_eyre::eyre::{bail, Context, Result};
 
 impl LeetCode<Authorized> {
     pub fn submit(&self, codefile: &CodeFile) -> Result<SubmissionResult> {

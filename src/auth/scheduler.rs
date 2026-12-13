@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use directories::BaseDirs;
-use eyre::{bail, Context, Result};
+use color_eyre::eyre::{self, bail, Context, Result};
 
 use super::storage::{AuthConfig, CredentialStore};
 

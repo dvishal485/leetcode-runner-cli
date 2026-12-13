@@ -95,6 +95,18 @@ leetcode-runner-cli pack --file main.rs
 The directory is named after the problem title slug and includes `main.<extension>` and
 `README.md`.
 
+## Shell completions
+
+Generate completions for your shell (or omit the shell name to detect from `$SHELL`):
+
+```bash
+leetcode-runner-cli completions bash
+leetcode-runner-cli completions zsh
+leetcode-runner-cli completions fish
+leetcode-runner-cli completions powershell
+leetcode-runner-cli completions elvish
+```
+
 ## Command reference
 
 ```bash
@@ -105,4 +117,5 @@ leetcode-runner-cli fast-submit --help
 leetcode-runner-cli question --help
 leetcode-runner-cli daily-challenge --help
 leetcode-runner-cli pack --help
+leetcode-runner-cli completions --help
 ```

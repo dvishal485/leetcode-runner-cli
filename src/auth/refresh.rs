@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
 
-use eyre::{Context, Result};
+use color_eyre::eyre::{Context, Result};
 
 use super::cdp::{capture_session_via_cdp, find_chromium_binary, verify_session_with_graphql};
 use super::storage::{now_unix_secs, AuthConfig, CredentialStore};

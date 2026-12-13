@@ -5,12 +5,12 @@ use crate::handlers::leetcode::{Authorized, LeetCode};
 use crate::handlers::utils::{ExecutionResult, SubmissionResult};
 use crate::GIT_README;
 
-use eyre::{bail, Result};
+use color_eyre::eyre::{bail, Result};
 
 /// The first element of the return tuple indicates whether the answer is correct.
-pub(crate) fn execute_testcases<P: AsRef<Path>>(
+pub(crate) fn execute_testcases<P: AsRef<Path>, Q: AsRef<Path>>(
     file_path: Option<P>,
-    testcases: Option<String>,
+    testcases: Option<Q>,
     lc: &LeetCode<Authorized>,
 ) -> Result<(bool, CodeFile)> {
     let code_file = if let Some(path) = file_path {

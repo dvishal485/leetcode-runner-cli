@@ -1,6 +1,6 @@
 use crate::handlers::{leetcode::*, utils::ExecutionResult};
 
-use eyre::{bail, Context, Result};
+use color_eyre::eyre::{bail, Context, Result};
 
 impl LeetCode<Authorized> {
     pub fn execute_default(&self, codefile: &CodeFile) -> Result<ExecutionResult> {

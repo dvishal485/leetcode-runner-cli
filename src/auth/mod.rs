@@ -5,7 +5,7 @@ pub mod storage;
 
 use std::io::IsTerminal;
 
-use eyre::{bail, Result};
+use color_eyre::eyre::{bail, Result};
 
 use cdp::{interactive_login_and_save, verify_session_with_graphql};
 use refresh::{refresh_session_silent, RefreshOutcome};

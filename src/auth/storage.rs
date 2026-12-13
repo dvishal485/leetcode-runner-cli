@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use cookie::Cookie;
 use directories::ProjectDirs;
-use eyre::{Context, Result};
+use color_eyre::eyre::{self, Context, Result};
 use reqwest::header::{HeaderMap, SET_COOKIE};
 use serde::{Deserialize, Serialize};
 

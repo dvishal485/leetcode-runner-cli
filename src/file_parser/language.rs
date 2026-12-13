@@ -1,5 +1,7 @@
 use std::{fmt, str::FromStr};
 
+use color_eyre::eyre;
+
 #[derive(Debug, Default, Clone, Copy)]
 pub enum Language {
     #[default]

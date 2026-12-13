@@ -1,7 +1,7 @@
 use std::{fmt, path::Path, str::FromStr};
 
-use colored::Colorize;
-use eyre::Result;
+use color_eyre::eyre::{self, Result};
+use color_eyre::owo_colors::OwoColorize;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize)]

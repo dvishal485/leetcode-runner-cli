@@ -1,6 +1,6 @@
 use std::fmt;
 
-use colored::Colorize;
+use color_eyre::owo_colors::{OwoColorize, Style};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -150,7 +150,7 @@ impl fmt::Display for Success {
         let part1 = format!(
             "{}\n\n",
             if self.correct_answer {
-                "Testcase execution success".green().bold()
+                "Testcase execution success".green().bold().to_string()
             } else {
                 format!(
                     "Testcase {}/{} testcase passed",
@@ -158,6 +158,7 @@ impl fmt::Display for Success {
                 )
                 .red()
                 .bold()
+                .to_string()
             }
         );
         let mut part2 = Vec::with_capacity(self.code_answer.len());
@@ -167,9 +168,13 @@ impl fmt::Display for Success {
                 "{sep}\n{1}\n{sep}\n{0:10}: {2:?}\n{5:10}: {3:?}\n\n{4}",
                 "Output",
                 if is_correct {
-                    format!("Testcase {} execution success", i + 1).green()
+                    format!("Testcase {} execution success", i + 1)
+                        .green()
+                        .to_string()
                 } else {
-                    format!("Testcase {} execution failed", i + 1).red()
+                    format!("Testcase {} execution failed", i + 1)
+                        .red()
+                        .to_string()
                 },
                 self.code_answer[i],
                 self.expected_code_answer[i],
@@ -221,9 +226,9 @@ impl fmt::Display for Success {
             "{seperator}\n{:10}: {}",
             "Status",
             if self.is_correct() {
-                "Testcase execution success".green().italic()
+                "Testcase execution success".style(Style::new().green().italic())
             } else {
-                "Testcase execution failed".yellow().italic()
+                "Testcase execution failed".style(Style::new().yellow().italic())
             },
             seperator = seperator.yellow()
         );

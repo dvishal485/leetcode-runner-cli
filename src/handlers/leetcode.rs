@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use eyre::{Context, Result};
+use color_eyre::eyre::{self, Context, Result};
 use reqwest::header::{HeaderMap, HeaderValue, COOKIE, ORIGIN, REFERER, USER_AGENT};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;

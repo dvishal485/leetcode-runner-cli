@@ -1,6 +1,6 @@
 [package]
 name = "leetcode-runner-cli"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2021"
 authors = ["Vishal Das"]
 description = "A tool to execute and submit leetcode problems from the command line"
@@ -12,11 +12,11 @@ keywords = ["leetcode", "leetcode-cli", "leetcode-questions"]
 categories = ["command-line-utilities"]
 
 [dependencies]
-clap = { version = "4.6.10", features = ["derive"] }
-colored = "3.1.1"
+clap = { version = "4.6.10", features = ["derive", "color"] }
+clap_complete = "4.6.12"
+color-eyre = { version = "0.6.5", default-features = false, features = ["track-caller"] }
 cookie = "0.18.4"
 directories = "6"
-eyre = "0.6.14"
 futures-util = "0.3.34"
 keyring = "4.2.0"
 open = "5.4.5"
