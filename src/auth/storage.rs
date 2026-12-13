@@ -252,10 +252,10 @@ pub fn harvest_set_cookie_headers(
                     current.leetcode_session = val.to_string();
                     changed = true;
                 }
-                if let Some(exp) = extract_cookie_expiry(&parsed, now) {
-                    if config.expires_at != Some(exp) {
-                        config.expires_at = Some(exp);
-                    }
+                if let Some(exp) = extract_cookie_expiry(&parsed, now)
+                    && config.expires_at != Some(exp)
+                {
+                    config.expires_at = Some(exp);
                 }
                 config.last_verified_at = Some(now);
             }

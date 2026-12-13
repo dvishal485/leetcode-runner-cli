@@ -2,6 +2,7 @@ use color_eyre::owo_colors::OwoColorize;
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct SubmitCorrect {
     pub submission_id: String,
     pub lang: String,
@@ -17,6 +18,7 @@ pub struct SubmitCorrect {
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct SubmitLimitExceeded {
     pub submission_id: String,
     pub lang: String,
@@ -31,6 +33,7 @@ pub struct SubmitLimitExceeded {
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct SubmitWrong {
     pub status_code: u8,
     pub lang: String,
@@ -54,6 +57,7 @@ pub struct SubmitWrong {
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct SubmitRuntimeError {
     pub status_code: u8,
     pub lang: String,
@@ -77,6 +81,7 @@ pub struct SubmitRuntimeError {
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct SubmitCompileError {
     pub status_code: u8,
     pub lang: String,

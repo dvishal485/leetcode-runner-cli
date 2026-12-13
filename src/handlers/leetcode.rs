@@ -119,16 +119,16 @@ impl LeetCode<Authorized> {
     fn is_currently_signed_in(&self) -> bool {
         let mut secrets_opt = self.secrets.borrow().clone();
         let mut cfg = self.config.borrow().clone();
-        if let Some(ref mut secrets) = secrets_opt {
-            if let Ok((status, harvested)) = verify_session_with_graphql(secrets, &mut cfg) {
-                if harvested {
-                    let _ = self.store().save_secrets(secrets);
-                    let _ = self.store().save_config(&cfg);
-                    *self.secrets.borrow_mut() = Some(secrets.clone());
-                    *self.config.borrow_mut() = cfg;
-                }
-                return status.is_signed_in;
+        if let Some(ref mut secrets) = secrets_opt
+            && let Ok((status, harvested)) = verify_session_with_graphql(secrets, &mut cfg)
+        {
+            if harvested {
+                let _ = self.store().save_secrets(secrets);
+                let _ = self.store().save_config(&cfg);
+                *self.secrets.borrow_mut() = Some(secrets.clone());
+                *self.config.borrow_mut() = cfg;
             }
+            return status.is_signed_in;
         }
         true
     }

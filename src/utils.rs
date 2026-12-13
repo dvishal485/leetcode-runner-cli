@@ -70,7 +70,7 @@ pub(crate) fn pack(lc: &LeetCode<Authorized>, file: Option<std::path::PathBuf>) 
     std::fs::write(
         format!(
             "{}/main.{}",
-            &code_file.question_title,
+            code_file.question_title,
             code_file.language.extension()
         ),
         code_file.code,
@@ -80,12 +80,12 @@ pub(crate) fn pack(lc: &LeetCode<Authorized>, file: Option<std::path::PathBuf>) 
     match std::fs::OpenOptions::new()
         .create_new(true)
         .write(true)
-        .open(format!("{}/{}", &code_file.question_title, GIT_README))
+        .open(format!("{}/{}", code_file.question_title, GIT_README))
     {
         Ok(mut readme_file) => {
             println!(
                 "You can write your notes about question in {}/README.md",
-                &code_file.question_title
+                code_file.question_title
             );
             std::io::Write::write_all(
             &mut readme_file,
@@ -106,6 +106,7 @@ pub(crate) fn pack(lc: &LeetCode<Authorized>, file: Option<std::path::PathBuf>) 
         .create(true)
         .read(true)
         .write(true)
+        .truncate(false)
         .open(GIT_README)?;
     let mut write_to_root = true;
     if root_readme_file.metadata()?.len() == 0 {
@@ -113,17 +114,16 @@ pub(crate) fn pack(lc: &LeetCode<Authorized>, file: Option<std::path::PathBuf>) 
     } else {
         let mut contents = String::new();
         std::io::Read::read_to_string(&mut root_readme_file, &mut contents)?;
-        if let Some(i) = contents.find(&code_file.question_title) {
-            if *contents
+        if let Some(i) = contents.find(&code_file.question_title)
+            && *contents
                 .as_bytes()
                 .get(i + code_file.question_title.len())
                 .unwrap_or(&b'-')
                 == b']'
-            {
-                // this is important as questions have variation
-                // like "frog-jump", "frog-jump-ii"
-                write_to_root = false
-            }
+        {
+            // this is important as questions have variation
+            // like "frog-jump", "frog-jump-ii"
+            write_to_root = false
         }
     }
     if write_to_root {

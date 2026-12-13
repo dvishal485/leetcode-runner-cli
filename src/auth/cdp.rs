@@ -61,10 +61,10 @@ pub fn find_chromium_binary(override_path: Option<&Path>) -> Result<PathBuf> {
         if path.is_file() {
             return Ok(path.to_path_buf());
         }
-        if path.components().count() == 1 {
-            if let Ok(resolved) = which::which(path) {
-                return Ok(resolved);
-            }
+        if path.components().count() == 1
+            && let Ok(resolved) = which::which(path)
+        {
+            return Ok(resolved);
         }
         bail!(
             "Configured Chromium browser was not found at '{}'. Update it with `leetcode-runner-cli auth --browser <PATH>`.",
@@ -229,18 +229,17 @@ fn wait_for_cdp_ws_url(port: u16, guard: &mut ChildGuard, timeout: Duration) -> 
             );
         }
 
-        if let Ok(resp) = client.get(&url).send() {
-            if let Ok(targets) = resp.json::<Vec<CdpTarget>>() {
-                if let Some(ws) = targets.into_iter().find_map(|t| {
-                    if t.target_type.as_deref() == Some("page") {
-                        t.web_socket_debugger_url.filter(|s| !s.is_empty())
-                    } else {
-                        None
-                    }
-                }) {
-                    return Ok(ws);
+        if let Ok(resp) = client.get(&url).send()
+            && let Ok(targets) = resp.json::<Vec<CdpTarget>>()
+            && let Some(ws) = targets.into_iter().find_map(|t| {
+                if t.target_type.as_deref() == Some("page") {
+                    t.web_socket_debugger_url.filter(|s| !s.is_empty())
+                } else {
+                    None
                 }
-            }
+            })
+        {
+            return Ok(ws);
         }
 
         std::thread::sleep(Duration::from_millis(200));
@@ -430,10 +429,10 @@ fn extract_leetcode_cookies(result: &Value) -> Option<(SessionSecrets, Option<i6
         match name {
             "LEETCODE_SESSION" => {
                 leetcode_session = Some(value.to_string());
-                if let Some(exp) = cookie_obj.get("expires").and_then(|v| v.as_f64()) {
-                    if exp > 0.0 {
-                        expires = Some(exp.round() as i64);
-                    }
+                if let Some(exp) = cookie_obj.get("expires").and_then(|v| v.as_f64())
+                    && exp > 0.0
+                {
+                    expires = Some(exp.round() as i64);
                 }
             }
             "csrftoken" => {

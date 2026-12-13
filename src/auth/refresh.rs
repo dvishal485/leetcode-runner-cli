@@ -101,20 +101,20 @@ pub fn refresh_session_silent(store: &CredentialStore) -> Result<RefreshOutcome>
     let now = now_unix_secs();
 
     // Step 1: Fast HTTP ping if we have stored secrets
-    if let Some(mut secrets) = secrets_opt {
-        if let Ok((status, harvested)) = verify_session_with_graphql(&mut secrets, &mut config) {
-            if harvested {
-                store.save_secrets(&secrets)?;
-            }
-            if status.is_signed_in {
-                store.save_config(&config)?;
-                let expires_far_enough = config
-                    .expires_at
-                    .map(|exp| exp - now > EXPIRY_SOON_SECS)
-                    .unwrap_or(false);
-                if expires_far_enough {
-                    return Ok(RefreshOutcome::RefreshedViaHttp);
-                }
+    if let Some(mut secrets) = secrets_opt
+        && let Ok((status, harvested)) = verify_session_with_graphql(&mut secrets, &mut config)
+    {
+        if harvested {
+            store.save_secrets(&secrets)?;
+        }
+        if status.is_signed_in {
+            store.save_config(&config)?;
+            let expires_far_enough = config
+                .expires_at
+                .map(|exp| exp - now > EXPIRY_SOON_SECS)
+                .unwrap_or(false);
+            if expires_far_enough {
+                return Ok(RefreshOutcome::RefreshedViaHttp);
             }
         }
     }

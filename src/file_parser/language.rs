@@ -18,7 +18,7 @@ pub enum Language {
     Csharp,
     Ruby,
     Scala,
-    PHP,
+    Php,
     Racket,
     Erlang,
     Elixir,
@@ -51,7 +51,7 @@ impl FromStr for Language {
             "cs" | "csharp" => Ok(Language::Csharp),
             "rb" | "ruby" => Ok(Language::Ruby),
             "scala" => Ok(Language::Scala),
-            "php" => Ok(Language::PHP),
+            "php" => Ok(Language::Php),
             "rkt" | "racket" => Ok(Language::Racket),
             "erl" | "erlang" => Ok(Language::Erlang),
             "ex" | "elixer" => Ok(Language::Elixir),
@@ -77,7 +77,7 @@ impl Language {
             Language::Csharp => "cs",
             Language::Ruby => "rb",
             Language::Scala => "scala",
-            Language::PHP => "php",
+            Language::Php => "php",
             Language::Racket => "rkt",
             Language::Erlang => "erl",
             Language::Elixir => "ex",
@@ -90,7 +90,7 @@ impl Language {
         match self {
             Rust | Cpp | C | Csharp | Javascript | Typescript | Kotlin | Java | Go | Scala
             | Swift | Dart => "//",
-            Python3 | Ruby | PHP | Elixir => "#",
+            Python3 | Ruby | Php | Elixir => "#",
             Racket => ";",
             Erlang => "%",
         }

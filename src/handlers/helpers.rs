@@ -42,7 +42,7 @@ pub struct LeetcodeQuestion {
 }
 
 #[derive(Debug, Deserialize)]
-#[allow(non_snake_case)]
+#[allow(non_snake_case, dead_code)]
 pub struct DailyChallengeQuestion {
     pub acRate: f64,
     pub difficulty: String,

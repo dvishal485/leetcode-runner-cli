@@ -4,6 +4,7 @@ use color_eyre::owo_colors::{OwoColorize, Style};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct Success {
     pub status_code: u8,
     pub lang: String,
@@ -38,6 +39,7 @@ pub struct Success {
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct CompileError {
     pub compile_error: String,
     pub full_compile_error: String,
@@ -60,6 +62,7 @@ pub struct WrongTestcase {
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct LimitExceeded {
     pub status_code: u8,
     pub lang: String,
@@ -131,14 +134,15 @@ impl fmt::Display for RuntimeError {
         let seperator = "-------------------------------";
         write!(
             f,
-            "{}\nTestcase {} failed during execution!\n{sep}\n{}\n{}\n\n{}\n{}\n{sep}\n{}",
+            "{}\nTestcase {} failed during execution!\n{sep}\n{}\n{}\n\n{}\n{}\n{sep}\n{}\n{:?}",
             "Runtime Error!".red().bold(),
-            format!("{}", self.std_output.len()).red(),
+            self.std_output.len().red(),
             "Error Message :".yellow(),
             self.runtime_error,
             "Full error message :".yellow(),
             self.full_runtime_error,
-            format!("{}\n{:?}", "Std Output :".yellow(), self.std_output),
+            "Std Output :".yellow(),
+            self.std_output,
             sep = seperator.yellow(),
         )
     }

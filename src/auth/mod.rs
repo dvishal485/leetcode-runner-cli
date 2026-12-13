@@ -29,16 +29,15 @@ pub fn ensure_session_loaded(store: &CredentialStore) -> Result<(SessionSecrets,
 /// Attempts silent renewal first, and if still unauthenticated in an interactive terminal,
 /// prompts the user and runs interactive Chromium CDP login.
 pub fn recover_expired_session(store: &CredentialStore) -> Result<(SessionSecrets, AuthConfig)> {
-    if let Ok(outcome) = refresh_session_silent(store) {
-        if matches!(
+    if let Ok(outcome) = refresh_session_silent(store)
+        && matches!(
             outcome,
             RefreshOutcome::RefreshedViaHttp | RefreshOutcome::RefreshedViaHeadlessCdp
-        ) {
-            if let Some(secrets) = store.load_secrets()? {
-                let config = store.load_config()?;
-                return Ok((secrets, config));
-            }
-        }
+        )
+        && let Some(secrets) = store.load_secrets()?
+    {
+        let config = store.load_config()?;
+        return Ok((secrets, config));
     }
 
     if !std::io::stdout().is_terminal() {
@@ -70,11 +69,11 @@ pub fn verify_or_login(store: &CredentialStore) -> Result<(SessionSecrets, AuthC
         }
 
         // Stored session is invalid/expired; try silent headless refresh first
-        if let Ok(RefreshOutcome::RefreshedViaHeadlessCdp) = refresh_session_silent(store) {
-            if let Some(fresh_secrets) = store.load_secrets()? {
-                let fresh_config = store.load_config()?;
-                return Ok((fresh_secrets, fresh_config));
-            }
+        if let Ok(RefreshOutcome::RefreshedViaHeadlessCdp) = refresh_session_silent(store)
+            && let Some(fresh_secrets) = store.load_secrets()?
+        {
+            let fresh_config = store.load_config()?;
+            return Ok((fresh_secrets, fresh_config));
         }
     }
 

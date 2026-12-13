@@ -186,10 +186,11 @@ pub fn parse_rest_problem_index(body: &str) -> Result<HashMap<u32, String>> {
 
     let mut problems = HashMap::with_capacity(parsed.stat_status_pairs.len());
     for pair in parsed.stat_status_pairs {
-        if let (Some(id), Some(slug)) = (pair.stat.frontend_question_id, pair.stat.title_slug) {
-            if id > 0 && !slug.is_empty() {
-                problems.insert(id, slug);
-            }
+        if let (Some(id), Some(slug)) = (pair.stat.frontend_question_id, pair.stat.title_slug)
+            && id > 0
+            && !slug.is_empty()
+        {
+            problems.insert(id, slug);
         }
     }
     Ok(problems)
@@ -355,14 +356,14 @@ where
                     updated_at: now,
                     problems,
                 };
-                if let Some(path) = cache_path {
-                    if let Err(err) = save_cache(path, &fresh) {
-                        eprintln!(
-                            "Warning: failed to save problem index cache at {} ({}); continuing.",
-                            path.display(),
-                            err
-                        );
-                    }
+                if let Some(path) = cache_path
+                    && let Err(err) = save_cache(path, &fresh)
+                {
+                    eprintln!(
+                        "Warning: failed to save problem index cache at {} ({}); continuing.",
+                        path.display(),
+                        err
+                    );
                 }
                 cache = Some(fresh);
                 if let Some(slug) = cache.as_ref().and_then(|c| c.problems.get(&number)) {
@@ -383,14 +384,14 @@ where
                 problems: HashMap::new(),
             });
             updated.problems.insert(number, slug.clone());
-            if let Some(path) = cache_path {
-                if let Err(err) = save_cache(path, &updated) {
-                    eprintln!(
-                        "Warning: failed to update problem index cache at {} ({}); continuing.",
-                        path.display(),
-                        err
-                    );
-                }
+            if let Some(path) = cache_path
+                && let Err(err) = save_cache(path, &updated)
+            {
+                eprintln!(
+                    "Warning: failed to update problem index cache at {} ({}); continuing.",
+                    path.display(),
+                    err
+                );
             }
             Ok(slug)
         }

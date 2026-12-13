@@ -63,7 +63,7 @@ impl CodeFile {
         Ok(code_file)
     }
 
-    fn is_valid_file<'a, P: AsRef<Path>>(path: &'a P) -> Option<(&'a str, Self)> {
+    fn is_valid_file<P: AsRef<Path>>(path: &P) -> Option<(&str, Self)> {
         let extension = path.as_ref().extension().and_then(|ext| ext.to_str())?;
 
         Some((
@@ -99,8 +99,7 @@ impl CodeFile {
             .next()
             .expect("Should be Some since the find method succeed")
             .split('/')
-            .skip(2)
-            .next()
+            .nth(2)
             .ok_or_else(|| eyre::eyre!("Invalid link, expected question identifier"))?
             .to_string();
         let parsed_code = code[start..end]

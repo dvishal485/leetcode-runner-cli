@@ -32,7 +32,7 @@
 
           cargoLock.lockFile = ./Cargo.lock;
 
-          nativeBuildInputs = [ pkgs.pkg-config ];
+          nativeBuildInputs = [ pkgs.pkg-config pkgs.installShellFiles ];
           buildInputs = [ pkgs.openssl pkgs.aws-lc ];
 
           postInstall = ''
@@ -44,16 +44,15 @@
                 > "$completionDir/$shell"
             done
 
-            install -Dm644 "$completionDir/bash" \
-              "$out/share/bash-completion/completions/leetcode-runner-cli"
-            install -Dm644 "$completionDir/fish" \
-              "$out/share/fish/vendor_completions.d/leetcode-runner-cli.fish"
-            install -Dm644 "$completionDir/zsh" \
-              "$out/share/zsh/site-functions/_leetcode-runner-cli"
+            installShellCompletion --cmd leetcode-runner-cli \
+              --bash "$completionDir/bash" \
+              --fish "$completionDir/fish" \
+              --powershell "$completionDir/powershell" \
+              --zsh "$completionDir/zsh"
+
+            mkdir -p "$out/share/leetcode-runner-cli/completions"
             install -Dm644 "$completionDir/elvish" \
-              "$out/share/leetcode-runner-cli/completions/elvish"
-            install -Dm644 "$completionDir/powershell" \
-              "$out/share/leetcode-runner-cli/completions/powershell"
+              "$out/share/leetcode-runner-cli/completions/leetcode-runner-cli.elv"
           '';
         };
 

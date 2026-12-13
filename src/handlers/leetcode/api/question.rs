@@ -181,7 +181,7 @@ impl LeetCode<Authorized> {
                 println!(
                     "\nFor example : Input \"{}\" for {}",
                     "0".cyan(),
-                    &boiler_code_vector[0].langSlug.cyan()
+                    boiler_code_vector[0].langSlug.cyan()
                 );
                 std::io::stdin().read_line(&mut input)?;
                 let input = input.trim().parse::<usize>()?;
@@ -190,7 +190,7 @@ impl LeetCode<Authorized> {
         };
 
         let mut input = String::new();
-        println!("Filename (main.{}) : ", &(boiler_code.extension()?));
+        println!("Filename (main.{}) : ", boiler_code.extension()?);
         std::io::stdin().read_line(&mut input)?;
         let input = input.trim();
         let filename = if input.is_empty() {
@@ -198,7 +198,7 @@ impl LeetCode<Authorized> {
         } else {
             input.to_string()
         };
-        boiler_code.save_code(&filename, &title_slug)?;
+        boiler_code.save_code(&filename, title_slug)?;
         Ok(())
     }
 
