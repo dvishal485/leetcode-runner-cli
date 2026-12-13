@@ -23,9 +23,8 @@
         };
 
         manifest = (pkgs.lib.importTOML ./Cargo.toml).package;
-      in
-      {
-        packages.default = rustPlatform.buildRustPackage {
+
+        package = rustPlatform.buildRustPackage {
           pname = manifest.name;
           version = manifest.version;
           src = pkgs.lib.cleanSource ./.;
@@ -34,6 +33,7 @@
 
           nativeBuildInputs = [ pkgs.pkg-config pkgs.installShellFiles ];
           buildInputs = [ pkgs.openssl pkgs.aws-lc ];
+          doCheck = true;
 
           postInstall = ''
             completionDir="$TMPDIR/leetcode-runner-cli-completions"
@@ -55,6 +55,11 @@
               "$out/share/leetcode-runner-cli/completions/leetcode-runner-cli.elv"
           '';
         };
+      in
+      {
+        packages.default = package;
+
+        checks.cargo-test = package;
 
         devShells.default = pkgs.mkShell {
           nativeBuildInputs = [ pkgs.pkg-config ];
