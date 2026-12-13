@@ -25,3 +25,10 @@ serde_json = "1.0.157"
 tokio = { version = "1.54.2", features = ["rt", "time", "net", "signal", "macros"] }
 tokio-tungstenite = "0.30.0"
 which = "8.0.7"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
