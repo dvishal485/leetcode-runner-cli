@@ -1,28 +1,27 @@
-# This is a basic workflow to help you get started with Actions
-
 name: Build leetcode-runner-cli
 
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v5
-    - uses: cachix/install-nix-action@v31
-      with:
-        github_access_token: ${{ secrets.GITHUB_TOKEN }}
-    - run: nix build
-    - uses: actions/upload-artifact@v7
-      with:
-        name: leetcode-runner-cli
-        path: result/leetcode-runner-cli
+      - uses: actions/checkout@v5
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - run: nix build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: leetcode-runner-cli
+          path: result/bin/leetcode-runner-cli
