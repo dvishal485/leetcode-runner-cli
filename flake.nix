@@ -34,6 +34,27 @@
 
           nativeBuildInputs = [ pkgs.pkg-config ];
           buildInputs = [ pkgs.openssl pkgs.aws-lc ];
+
+          postInstall = ''
+            completionDir="$TMPDIR/leetcode-runner-cli-completions"
+            mkdir -p "$completionDir"
+
+            for shell in bash elvish fish powershell zsh; do
+              "$out/bin/leetcode-runner-cli" completions "$shell" \
+                > "$completionDir/$shell"
+            done
+
+            install -Dm644 "$completionDir/bash" \
+              "$out/share/bash-completion/completions/leetcode-runner-cli"
+            install -Dm644 "$completionDir/fish" \
+              "$out/share/fish/vendor_completions.d/leetcode-runner-cli.fish"
+            install -Dm644 "$completionDir/zsh" \
+              "$out/share/zsh/site-functions/_leetcode-runner-cli"
+            install -Dm644 "$completionDir/elvish" \
+              "$out/share/leetcode-runner-cli/completions/elvish"
+            install -Dm644 "$completionDir/powershell" \
+              "$out/share/leetcode-runner-cli/completions/powershell"
+          '';
         };
 
         devShells.default = pkgs.mkShell {

@@ -98,6 +98,10 @@ The development shell provides Rust, Clippy, rustfmt, `pkg-config`, OpenSSL, and
 AWS-LC. If you use NixOS and have not enabled flakes, add `nix-command flakes` to
 the Nix experimental features for the commands above.
 
+The installed Nix package includes generated Bash, Fish, and Zsh completions in
+their standard completion directories. Elvish and PowerShell scripts are available
+at `$out/share/leetcode-runner-cli/completions/` in the package output.
+
 ### Platform notes
 
 - **Linux:** Use an active, unlocked desktop keyring. Supported Chromium-based
