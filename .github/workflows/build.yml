@@ -3,6 +3,7 @@ name: Build leetcode-runner-cli
 on:
   push:
     branches: [ "main" ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -10,6 +11,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
 
@@ -25,3 +28,10 @@ jobs:
         with:
           name: leetcode-runner-cli
           path: result/bin/leetcode-runner-cli
+
+      - name: Create Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: result/bin/leetcode-runner-cli
+          generate_release_notes: true
