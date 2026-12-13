@@ -1,6 +1,6 @@
 [package]
 name = "leetcode-runner-cli"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 authors = ["Vishal Das"]
 description = "A tool to execute and submit leetcode problems from the command line"
@@ -11,17 +11,17 @@ keywords = ["leetcode", "leetcode-cli", "leetcode-questions"]
 categories = ["command-line-utilities"]
 
 [dependencies]
-clap = { version = "4.3.1", features = ["derive"] }
-colored = "2.0.0"
-cookie = "0.18"
+clap = { version = "4.6.10", features = ["derive"] }
+colored = "3.1.1"
+cookie = "0.18.4"
 directories = "6"
-eyre = "0.6.8"
-futures-util = "0.3"
-keyring = { version = "3", features = ["apple-native", "windows-native", "async-secret-service", "async-io", "crypto-rust"] }
-open = "4.1.0"
-reqwest = { version = "0.11.18", features = ["blocking", "json"] }
-serde = { version = "1.0.163", features = ["derive"] }
-serde_json = "1.0.96"
-tokio = { version = "1", features = ["rt", "time", "net", "signal", "macros"] }
-tokio-tungstenite = "0.28"
-which = "7"
+eyre = "0.6.14"
+futures-util = "0.3.34"
+keyring = "4.2.0"
+open = "5.4.5"
+reqwest = { version = "0.13.5", features = ["blocking", "json"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.54.2", features = ["rt", "time", "net", "signal", "macros"] }
+tokio-tungstenite = "0.30.0"
+which = "8.0.7"

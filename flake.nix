@@ -33,7 +33,7 @@
           cargoLock.lockFile = ./Cargo.lock;
 
           nativeBuildInputs = [ pkgs.pkg-config ];
-          buildInputs = [ pkgs.openssl ];
+          buildInputs = [ pkgs.openssl pkgs.aws-lc ];
         };
 
         devShells.default = pkgs.mkShell {
@@ -41,6 +41,7 @@
           buildInputs = [
             rustToolchain
             pkgs.openssl
+            pkgs.aws-lc
             pkgs.clippy
             pkgs.rustfmt
           ];
