@@ -1,4 +1,4 @@
-name: Build leetcode-runner-cli
+name: Build and Release leetcode-runner-cli
 
 on:
   push:
@@ -8,11 +8,13 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  # Keeps your Nix flake verified and cached
+  nix-check:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v5
 
@@ -22,16 +24,111 @@ jobs:
 
       - uses: DeterminateSystems/magic-nix-cache-action@main
 
+      - run: nix flake check
       - run: nix build
+
+  # Native release builds for Linux, Windows MSVC, and Windows GNU
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            bin_ext: ""
+            archive_ext: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bin_ext: .exe
+            archive_ext: zip
+          - os: windows-latest
+            target: x86_64-pc-windows-gnu
+            bin_ext: .exe
+            archive_ext: zip
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Linux system dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev cmake
+
+      - name: Install NASM (required by aws-lc-sys on Windows)
+        if: matrix.os == 'windows-latest'
+        uses: ilammy/setup-nasm@v1
+
+      - name: Setup MSYS2 MinGW64 toolchain (for windows-gnu)
+        if: matrix.target == 'x86_64-pc-windows-gnu'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-pkgconf
+            mingw-w64-x86_64-openssl
+
+      - name: Add MinGW64 to PATH
+        if: matrix.target == 'x86_64-pc-windows-gnu'
+        shell: pwsh
+        run: echo "${{ steps.msys2.outputs.msys2-location }}\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Setup Rust toolchain and cache
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          target: ${{ matrix.target }}
+          build-warnings: ""
+
+      - name: Test
+        run: cargo test --locked --target ${{ matrix.target }}
+
+      - name: Build release binary
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Stage binary and completions
+        shell: bash
+        run: |
+          BIN="target/${{ matrix.target }}/release/leetcode-runner-cli${{ matrix.bin_ext }}"
+          STAGE="stage/leetcode-runner-cli-${{ matrix.target }}"
+          mkdir -p "$STAGE/completions" dist
+
+          cp "$BIN" "$STAGE/"
+          for shell in bash elvish fish powershell zsh; do
+            "$BIN" completions "$shell" > "$STAGE/completions/leetcode-runner-cli.$shell"
+          done
+
+      - name: Archive (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: tar -czf "dist/leetcode-runner-cli-${{ matrix.target }}.tar.gz" -C stage "leetcode-runner-cli-${{ matrix.target }}"
+
+      - name: Archive (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: Compress-Archive -Path "stage/leetcode-runner-cli-${{ matrix.target }}" -DestinationPath "dist/leetcode-runner-cli-${{ matrix.target }}.zip"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: leetcode-runner-cli
-          path: result/bin/leetcode-runner-cli
+          name: leetcode-runner-cli-${{ matrix.target }}
+          path: dist/*
+
+  # Publishes all targets together only after every job passes
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [nix-check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Create Release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: result/bin/leetcode-runner-cli
+          files: dist/*
           generate_release_notes: true
