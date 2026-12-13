@@ -81,6 +81,42 @@ nix profile install github:dvishal485/leetcode-runner-cli
 leetcode-runner-cli --help
 ```
 
+#### Add to your NixOS flake
+
+Add the CLI as an input in your system flake's `flake.nix`:
+
+```nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    leetcode-runner-cli.url = "github:dvishal485/leetcode-runner-cli";
+  };
+
+  outputs = { nixpkgs, leetcode-runner-cli, ... }:
+    let
+      system = "x86_64-linux";
+    in {
+      nixosConfigurations.my-host = nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [{
+          environment.systemPackages = [
+            leetcode-runner-cli.packages.${system}.default
+          ];
+        }];
+      };
+    };
+}
+```
+
+Replace `my-host` with your NixOS configuration name and set `system` to your
+machine architecture (for example, `aarch64-linux`). Then apply the configuration:
+
+```bash
+nix flake lock
+sudo nixos-rebuild switch --flake .#my-host
+leetcode-runner-cli --help
+```
+
 From a cloned checkout, build the default package or enter the development shell:
 
 ```bash
