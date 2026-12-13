@@ -19,6 +19,8 @@ const LEETCODE_PROBLEMSET_URL: &str = "https://leetcode.com/problemset/";
 const LEETCODE_GRAPHQL_URL: &str = "https://leetcode.com/graphql";
 const CDP_STARTUP_TIMEOUT: Duration = Duration::from_secs(10);
 const CDP_POLL_INTERVAL: Duration = Duration::from_millis(750);
+const VERIFY_RECHECK_INTERVAL: Duration = Duration::from_secs(3);
+pub(crate) const CHROME_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 #[derive(Debug, Clone)]
 pub struct UserStatus {
@@ -270,6 +272,13 @@ async fn poll_cdp_cookies(
         .await?;
     }
 
+    let http_client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()?;
+    let mut last_checked: Option<SessionSecrets> = None;
+    let mut last_check_at: Option<Instant> = None;
+    let mut last_verify_err: Option<eyre::Report> = None;
+
     let deadline = Instant::now() + timeout;
     loop {
         if guard.try_wait()?.is_some() {
@@ -286,10 +295,38 @@ async fn poll_cdp_cookies(
         .await?;
 
         if let Some((secrets, expires)) = extract_leetcode_cookies(&res) {
-            return Ok((secrets, expires));
+            // OAuth flows (e.g. Google/GitHub) and stale profiles can set an unauthenticated
+            // LEETCODE_SESSION before sign-in completes, so verify isSignedIn before closing.
+            let cookies_changed = last_checked.as_ref() != Some(&secrets);
+            let recheck_due = last_check_at
+                .map(|t| t.elapsed() >= VERIFY_RECHECK_INTERVAL)
+                .unwrap_or(true);
+
+            if cookies_changed || recheck_due {
+                last_checked = Some(secrets.clone());
+                last_check_at = Some(Instant::now());
+
+                match check_user_status_async(&http_client, &secrets).await {
+                    Ok(status) if status.is_signed_in => {
+                        return Ok((secrets, expires));
+                    }
+                    Ok(_) => {
+                        last_verify_err = None;
+                    }
+                    Err(err) => {
+                        last_verify_err = Some(err);
+                    }
+                }
+            }
         }
 
         if Instant::now() >= deadline {
+            if let Some(err) = last_verify_err {
+                bail!(
+                    "Timed out waiting for signed-in LeetCode session (last check error: {})",
+                    err
+                );
+            }
             bail!("Timed out waiting for LeetCode session cookies");
         }
 
@@ -404,6 +441,77 @@ fn extract_leetcode_cookies(result: &Value) -> Option<(SessionSecrets, Option<i6
     }
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GqlUserStatus {
+    is_signed_in: bool,
+    username: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GqlData {
+    user_status: GqlUserStatus,
+}
+
+#[derive(Deserialize)]
+struct GqlResp {
+    data: Option<GqlData>,
+}
+
+fn parse_user_status_response(status_code: u16, body: &str) -> Result<UserStatus> {
+    if status_code == 401 {
+        return Ok(UserStatus {
+            is_signed_in: false,
+            username: None,
+        });
+    }
+    if status_code == 403 {
+        bail!("LeetCode returned HTTP 403 Forbidden while verifying session");
+    }
+
+    let parsed: GqlResp =
+        serde_json::from_str(body).wrap_err("Failed to parse userStatus GraphQL response")?;
+
+    Ok(match parsed.data {
+        Some(d) => UserStatus {
+            is_signed_in: d.user_status.is_signed_in,
+            username: d.user_status.username.filter(|u| !u.is_empty()),
+        },
+        None => UserStatus {
+            is_signed_in: false,
+            username: None,
+        },
+    })
+}
+
+async fn check_user_status_async(
+    client: &reqwest::Client,
+    secrets: &SessionSecrets,
+) -> Result<UserStatus> {
+    let resp = client
+        .post(LEETCODE_GRAPHQL_URL)
+        .header(
+            reqwest::header::COOKIE,
+            CredentialStore::to_cookie_header(secrets),
+        )
+        .header("x-csrftoken", &secrets.csrftoken)
+        .header(reqwest::header::ORIGIN, "https://leetcode.com")
+        .header(reqwest::header::REFERER, "https://leetcode.com/")
+        .header(reqwest::header::USER_AGENT, CHROME_USER_AGENT)
+        .json(&json!({ "query": "{ userStatus { isSignedIn username } }" }))
+        .send()
+        .await
+        .wrap_err("Failed to reach LeetCode GraphQL API to verify session")?;
+
+    let status_code = resp.status().as_u16();
+    let body = resp
+        .text()
+        .await
+        .wrap_err("Failed to read userStatus GraphQL response")?;
+    parse_user_status_response(status_code, &body)
+}
+
 pub fn verify_session_with_graphql(
     secrets: &mut SessionSecrets,
     config: &mut AuthConfig,
@@ -419,57 +527,19 @@ pub fn verify_session_with_graphql(
             CredentialStore::to_cookie_header(secrets),
         )
         .header("x-csrftoken", &secrets.csrftoken)
+        .header(reqwest::header::ORIGIN, "https://leetcode.com")
         .header(reqwest::header::REFERER, "https://leetcode.com/")
-        .header(
-            reqwest::header::USER_AGENT,
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36",
-        )
+        .header(reqwest::header::USER_AGENT, CHROME_USER_AGENT)
         .json(&json!({ "query": "{ userStatus { isSignedIn username } }" }))
         .send()
         .wrap_err("Failed to reach LeetCode GraphQL API to verify session")?;
 
     let harvested = harvest_set_cookie_headers(resp.headers(), secrets, config);
-    let status_code = resp.status();
-    if status_code.as_u16() == 401 || status_code.as_u16() == 403 {
-        return Ok((
-            UserStatus {
-                is_signed_in: false,
-                username: None,
-            },
-            harvested,
-        ));
-    }
-
-    #[derive(Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct GqlUserStatus {
-        is_signed_in: bool,
-        username: Option<String>,
-    }
-    #[derive(Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct GqlData {
-        user_status: GqlUserStatus,
-    }
-    #[derive(Deserialize)]
-    struct GqlResp {
-        data: Option<GqlData>,
-    }
-
-    let parsed: GqlResp = resp
-        .json()
-        .wrap_err("Failed to parse userStatus GraphQL response")?;
-
-    let status = match parsed.data {
-        Some(d) => UserStatus {
-            is_signed_in: d.user_status.is_signed_in,
-            username: d.user_status.username.filter(|u| !u.is_empty()),
-        },
-        None => UserStatus {
-            is_signed_in: false,
-            username: None,
-        },
-    };
+    let status_code = resp.status().as_u16();
+    let body = resp
+        .text()
+        .wrap_err("Failed to read userStatus GraphQL response")?;
+    let status = parse_user_status_response(status_code, &body)?;
 
     if status.is_signed_in {
         config.last_verified_at = Some(now_unix_secs());
@@ -490,19 +560,10 @@ pub fn interactive_login_and_save(
     let profile_dir = store.browser_profile_dir();
     let timeout = Duration::from_secs(300);
 
-    let (mut secrets, mut expires) =
+    let (mut secrets, expires) =
         capture_session_via_cdp(&profile_dir, &browser_path, false, clear_existing, timeout)?;
 
-    let (mut status, _) = verify_session_with_graphql(&mut secrets, &mut config)?;
-    if !status.is_signed_in && !clear_existing {
-        eprintln!("Existing browser profile session is invalid; prompting fresh login...");
-        let (fresh_secrets, fresh_expires) =
-            capture_session_via_cdp(&profile_dir, &browser_path, false, true, timeout)?;
-        secrets = fresh_secrets;
-        expires = fresh_expires;
-        (status, _) = verify_session_with_graphql(&mut secrets, &mut config)?;
-    }
-
+    let (status, _) = verify_session_with_graphql(&mut secrets, &mut config)?;
     if !status.is_signed_in {
         bail!("Login could not be verified: LeetCode reported the session is not signed in.");
     }
@@ -572,5 +633,25 @@ mod tests {
         assert!(find_chromium_binary(Some(&missing)).is_err());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn parse_user_status_handles_signed_in_signed_out_and_http_errors() {
+        let signed_in =
+            r#"{"data":{"userStatus":{"isSignedIn":true,"username":"dvishal485"}}}"#;
+        let status = parse_user_status_response(200, signed_in).unwrap();
+        assert!(status.is_signed_in);
+        assert_eq!(status.username.as_deref(), Some("dvishal485"));
+
+        // Pre-OAuth / anonymous LEETCODE_SESSION returns 200 with isSignedIn: false
+        let pre_oauth = r#"{"data":{"userStatus":{"isSignedIn":false,"username":""}}}"#;
+        let status = parse_user_status_response(200, pre_oauth).unwrap();
+        assert!(!status.is_signed_in);
+        assert!(status.username.is_none());
+
+        let unauth = parse_user_status_response(401, "").unwrap();
+        assert!(!unauth.is_signed_in);
+
+        assert!(parse_user_status_response(403, "Forbidden").is_err());
     }
 }

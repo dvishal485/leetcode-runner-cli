@@ -1,11 +1,11 @@
 use std::cell::RefCell;
 
 use eyre::{Context, Result};
-use reqwest::header::{HeaderMap, HeaderValue, COOKIE, REFERER, USER_AGENT};
+use reqwest::header::{HeaderMap, HeaderValue, COOKIE, ORIGIN, REFERER, USER_AGENT};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 
-use crate::auth::cdp::verify_session_with_graphql;
+use crate::auth::cdp::{verify_session_with_graphql, CHROME_USER_AGENT};
 use crate::auth::storage::{
     harvest_set_cookie_headers, AuthConfig, CredentialStore, SessionSecrets,
 };
@@ -20,8 +20,6 @@ mod api;
 
 pub struct Authorized;
 pub struct Unauthorized;
-
-const CHROME_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36";
 
 pub struct LeetCode<State = Unauthorized> {
     state: std::marker::PhantomData<State>,
@@ -58,8 +56,9 @@ impl LeetCode<Unauthorized> {
         secrets: SessionSecrets,
         config: AuthConfig,
     ) -> Result<LeetCode<Authorized>> {
-        let mut headers = HeaderMap::with_capacity(2);
+        let mut headers = HeaderMap::with_capacity(3);
         headers.insert(USER_AGENT, HeaderValue::from_static(CHROME_USER_AGENT));
+        headers.insert(ORIGIN, HeaderValue::from_static("https://leetcode.com"));
         headers.insert(REFERER, HeaderValue::from_static("https://leetcode.com/"));
 
         let client = reqwest::blocking::Client::builder()
