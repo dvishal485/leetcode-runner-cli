@@ -27,15 +27,16 @@ impl LeetCode<Authorized> {
             submission_id: u32,
         }
 
-        let client = &self.client;
         let url = format!("https://leetcode.com/problems/{}/submit/", question_title);
         let submission = SubmitCode {
             lang,
             question_id,
             typed_code,
         };
-        let data = client.post(&url).json(&submission).send()?.json::<SubmissionID>().wrap_err(
-            "Failed to fetch submission id from LeetCode, Check your submissions manually on leetcode"
+        let data: SubmissionID = self.send_post_json_parsed(
+            &url,
+            &submission,
+            || "Failed to fetch submission id from LeetCode, Check your submissions manually on leetcode",
         )?;
 
         println!("Evaluating solution...");
@@ -44,12 +45,11 @@ impl LeetCode<Authorized> {
 
         loop {
             let url = format!("https://leetcode.com/submissions/detail/{submission_id}/check/");
-            let data = client
-                .get(&url)
-                .send()?
+            let data = self
+                .send_request(|client| client.get(&url))?
                 .json::<SubmissionResult>()
                 .wrap_err(
-                    "Failed to fetch from leetcode! Try again after sometime or renew cookie",
+                    "Failed to fetch from leetcode! Try again after sometime or run `leetcode-runner-cli auth --login`",
                 )?;
 
             match data {

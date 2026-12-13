@@ -1,19 +1,34 @@
+use std::cell::RefCell;
+
+use eyre::{Context, Result};
+use reqwest::header::{HeaderMap, HeaderValue, COOKIE, REFERER, USER_AGENT};
+use serde::de::DeserializeOwned;
+use serde::Deserialize;
+
+use crate::auth::cdp::verify_session_with_graphql;
+use crate::auth::storage::{
+    harvest_set_cookie_headers, AuthConfig, CredentialStore, SessionSecrets,
+};
+use crate::auth::{ensure_session_loaded, recover_expired_session};
+use crate::file_parser::codefile::CodeFile;
+
 use super::helpers::*;
 use super::user::*;
 use super::utils::*;
-use crate::file_parser::codefile::CodeFile;
-
-use eyre::Result;
-use serde::Deserialize;
 
 mod api;
 
 pub struct Authorized;
 pub struct Unauthorized;
 
+const CHROME_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36";
+
 pub struct LeetCode<State = Unauthorized> {
     state: std::marker::PhantomData<State>,
     client: reqwest::blocking::Client,
+    store: Option<CredentialStore>,
+    secrets: RefCell<Option<SessionSecrets>>,
+    config: RefCell<AuthConfig>,
 }
 
 impl LeetCode {
@@ -21,46 +36,160 @@ impl LeetCode {
         LeetCode {
             state: std::marker::PhantomData::<Unauthorized>,
             client: Default::default(),
+            store: None,
+            secrets: RefCell::new(None),
+            config: RefCell::new(AuthConfig::default()),
         }
     }
 }
 
 impl LeetCode<Unauthorized> {
-    /// # Authenticate with cookie
-    /// Builds a new reqwest client with the cookie
-    pub fn authenticate(&self, cookie: &str) -> Result<LeetCode<Authorized>> {
-        let mut headers = reqwest::header::HeaderMap::with_capacity(5);
-        let csrf_token = cookie
-            .split(';')
-            .find(|s| s.contains("csrftoken"))
-            .map(|s| s.split('=').last())
-            .flatten()
-            .ok_or_else(|| eyre::eyre!("No csrf token found"))?;
+    /// Loads credentials from the OS keyring (prompting interactive login if missing)
+    /// and returns an authorized `LeetCode` client.
+    pub fn authenticate_from_store(&self, store: CredentialStore) -> Result<LeetCode<Authorized>> {
+        let (secrets, config) = ensure_session_loaded(&store)?;
+        self.authenticate_with_session(store, secrets, config)
+    }
 
-        headers.insert(
-            reqwest::header::COOKIE,
-            reqwest::header::HeaderValue::from_str(&cookie)?,
-        );
-        headers.insert(
-                reqwest::header::USER_AGENT,
-                reqwest::header::HeaderValue::from_str("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36")?,
-        );
-        headers.insert(
-            reqwest::header::REFERER,
-            reqwest::header::HeaderValue::from_str("https://leetcode.com/")?,
-        );
-        headers.insert(
-            reqwest::header::HeaderName::from_static("x-csrftoken"),
-            reqwest::header::HeaderValue::from_str(csrf_token)?,
-        );
+    /// Builds an authorized `LeetCode` client from an already-loaded session.
+    pub fn authenticate_with_session(
+        &self,
+        store: CredentialStore,
+        secrets: SessionSecrets,
+        config: AuthConfig,
+    ) -> Result<LeetCode<Authorized>> {
+        let mut headers = HeaderMap::with_capacity(2);
+        headers.insert(USER_AGENT, HeaderValue::from_static(CHROME_USER_AGENT));
+        headers.insert(REFERER, HeaderValue::from_static("https://leetcode.com/"));
+
         let client = reqwest::blocking::Client::builder()
-            .default_headers(headers.clone())
+            .default_headers(headers)
             .build()?;
+
         Ok(LeetCode {
             state: std::marker::PhantomData::<Authorized>,
             client,
+            store: Some(store),
+            secrets: RefCell::new(Some(secrets)),
+            config: RefCell::new(config),
         })
     }
 }
 
-impl LeetCode<Authorized> {}
+impl LeetCode<Authorized> {
+    pub fn auth_config(&self) -> AuthConfig {
+        self.config.borrow().clone()
+    }
+
+    fn store(&self) -> &CredentialStore {
+        self.store
+            .as_ref()
+            .expect("Authorized LeetCode client always has CredentialStore")
+    }
+
+    fn harvest_response(&self, headers: &HeaderMap) {
+        let changed = {
+            let mut secrets_ref = self.secrets.borrow_mut();
+            let mut config_ref = self.config.borrow_mut();
+            if let Some(ref mut secrets) = *secrets_ref {
+                harvest_set_cookie_headers(headers, secrets, &mut config_ref)
+            } else {
+                false
+            }
+        };
+
+        if changed {
+            if let Some(ref secrets) = *self.secrets.borrow() {
+                let _ = self.store().save_secrets(secrets);
+            }
+            let _ = self.store().save_config(&self.config.borrow());
+        }
+    }
+
+    pub(crate) fn try_recover_session(&self) -> Result<()> {
+        let (new_secrets, new_config) = recover_expired_session(self.store())?;
+        *self.secrets.borrow_mut() = Some(new_secrets);
+        *self.config.borrow_mut() = new_config;
+        Ok(())
+    }
+
+    fn is_currently_signed_in(&self) -> bool {
+        let mut secrets_opt = self.secrets.borrow().clone();
+        let mut cfg = self.config.borrow().clone();
+        if let Some(ref mut secrets) = secrets_opt {
+            if let Ok((status, harvested)) = verify_session_with_graphql(secrets, &mut cfg) {
+                if harvested {
+                    let _ = self.store().save_secrets(secrets);
+                    let _ = self.store().save_config(&cfg);
+                    *self.secrets.borrow_mut() = Some(secrets.clone());
+                    *self.config.borrow_mut() = cfg;
+                }
+                return status.is_signed_in;
+            }
+        }
+        true
+    }
+
+    fn send_once<F>(&self, build: &F) -> Result<reqwest::blocking::Response>
+    where
+        F: Fn(&reqwest::blocking::Client) -> reqwest::blocking::RequestBuilder,
+    {
+        let (cookie_header, csrf) = {
+            let secrets_guard = self.secrets.borrow();
+            let secrets = secrets_guard
+                .as_ref()
+                .ok_or_else(|| eyre::eyre!("No active LeetCode session"))?;
+            (
+                CredentialStore::to_cookie_header(secrets),
+                secrets.csrftoken.clone(),
+            )
+        };
+
+        let resp = build(&self.client)
+            .header(COOKIE, cookie_header)
+            .header("x-csrftoken", csrf)
+            .send()?;
+
+        self.harvest_response(resp.headers());
+        Ok(resp)
+    }
+
+    pub(crate) fn send_request<F>(&self, build: F) -> Result<reqwest::blocking::Response>
+    where
+        F: Fn(&reqwest::blocking::Client) -> reqwest::blocking::RequestBuilder,
+    {
+        let resp = self.send_once(&build)?;
+        let code = resp.status().as_u16();
+        if code == 401 || code == 403 {
+            self.try_recover_session()?;
+            return self.send_once(&build);
+        }
+        Ok(resp)
+    }
+
+    pub(crate) fn send_post_json_parsed<B, T, F>(
+        &self,
+        url: &str,
+        body: &B,
+        parse_err_context: F,
+    ) -> Result<T>
+    where
+        B: serde::Serialize + ?Sized,
+        T: DeserializeOwned,
+        F: Fn() -> &'static str,
+    {
+        let resp = self.send_request(|c| c.post(url).json(body))?;
+        let text = resp.text()?;
+        match serde_json::from_str::<T>(&text) {
+            Ok(parsed) => Ok(parsed),
+            Err(first_err) => {
+                if !self.is_currently_signed_in() {
+                    self.try_recover_session()?;
+                    let retry_resp = self.send_once(&|c| c.post(url).json(body))?;
+                    return retry_resp.json::<T>().wrap_err(parse_err_context());
+                }
+                Err(first_err).wrap_err(parse_err_context())
+            }
+        }
+    }
+}

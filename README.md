@@ -47,29 +47,45 @@ Executes leetcode testcases and submits your solution through CLI interface
 
 #### Platform Specific Instructions
 
-Depending on your platform you may need to install certain tools to be able to compile successfully.
+Depending on your platform you may need to install certain tools to be able to compile or store credentials successfully.
 
-- On Ubuntu system, you may need to execute `apt-get install pkg-config openssl-dev -y` to be able to compile the program successfully.
-- Windows user are good to go.
+- **Linux / Ubuntu**:
+  - To compile from source, you may need `apt-get install pkg-config libssl-dev -y`.
+  - Authentication uses the OS Secret Service via D-Bus. Ensure a desktop keyring daemon such as `gnome-keyring` or `kwallet` is installed, running, and unlocked.
+  - A Chromium-based browser (`google-chrome`, `chromium`, `brave-browser`, or `microsoft-edge`) is used for interactive sign-in.
+- **macOS**: Uses Keychain for credential storage and installed Chromium-based browsers (Chrome, Brave, Edge, Chromium) for sign-in.
+- **Windows**: Uses Windows Credential Manager and installed Chromium-based browsers (Chrome, Edge, Brave, Chromium) for sign-in.
 
 ---
 
 ## Usage
 
-1. Setup environment variable `LC_COOKIE` with your leetcode session cookie. You may search on internet to know how to setup an environment variable on your system.
+### Authentication
 
-   You can get your session cookie by logging in to leetcode and inspecting the cookie from Request headers in your browser's developer tools.
-
-   Make sure to put your cookie in double quotes.
-
-   ```bash
-    export LC_COOKIE="csrftoken=abcdefgh;LEETCODE_SESSION=ijklmnopqrstuvwxyz;"
-    ```
-
-2. Execute the tool and verify your authentication.
+1. Sign in with your LeetCode account (supports email/password, GitHub/Google OAuth, and Cloudflare challenges):
 
     ```bash
-    leetcode-runner-cli -a
+    leetcode-runner-cli auth
+    ```
+
+   This opens a chromeless Chromium popup window to LeetCode's login page. Once you sign in, the window closes automatically and your session tokens (`LEETCODE_SESSION`, `csrftoken`) are saved securely in your **OS Keyring** (macOS Keychain, Windows Credential Manager, or Linux Secret Service).
+
+   Non-sensitive metadata (username, expiry, browser path, and preferences) is stored in `config.json` in your OS config directory:
+   - **Linux:** `~/.config/leetcode-runner-cli/config.json`
+   - **macOS:** `~/Library/Application Support/com.dvishal485.leetcode-runner-cli/config.json`
+   - **Windows:** `%APPDATA%\dvishal485\leetcode-runner-cli\config\config.json`
+
+2. Useful authentication commands:
+
+    ```bash
+    leetcode-runner-cli -a                        # Verify session (or sign in if needed)
+    leetcode-runner-cli auth --login              # Force fresh login / switch accounts
+    leetcode-runner-cli auth --status             # Show username, keyring, expiry, and auto-refresh status
+    leetcode-runner-cli auth --refresh            # Silently verify or renew session cookies
+    leetcode-runner-cli auth --logout             # Clear keyring secrets, browser profile, and auto-refresh task
+    leetcode-runner-cli auth --browser /path/to/chrome
+    leetcode-runner-cli auth --enable-auto-refresh   # Install periodic OS-native background refresh
+    leetcode-runner-cli auth --disable-auto-refresh  # Remove periodic background refresh
     ```
 
 ---
@@ -84,7 +100,7 @@ leetcode-runner-cli [COMMAND] [OPTIONS <option>]
 | :----------------- | :--------------------------------------------- | :--------------------------- |
 | `-h, --help`       | Prints help information                        | -                            |
 | `-V, --version`    | Prints version information                     | -                            |
-| `-a, auth`         | Authenticate with leetcode                     | -                            |
+| `-a, auth`         | Authenticate and manage session                | `--login`, `--status`, `--refresh`, `--logout`, `--browser`, `--enable-auto-refresh`, `--disable-auto-refresh` |
 | `-d, daily`        | Fetch daily challenge question                 | -                            |
 | `-q, question`     | Question title / url to fetch                  | [QUESTION_NAME] (required)   |
 | `-r, run`          | Execute file with default/specified testcases  | -f [FILE] -t [TESTCASE_FILE] |

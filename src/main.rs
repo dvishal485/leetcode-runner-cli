@@ -1,38 +1,44 @@
-use crate::args::Cli;
+use crate::args::{AuthArgs, Cli, Commands};
+use crate::auth::cdp::{find_chromium_binary, interactive_login_and_save};
+use crate::auth::refresh::{maybe_spawn_background_refresh, refresh_session_silent, RefreshOutcome};
+use crate::auth::scheduler::{disable_auto_refresh, enable_auto_refresh, scheduler_status_summary};
+use crate::auth::storage::{format_unix_utc, CredentialStore};
+use crate::auth::verify_or_login;
 use crate::file_parser::codefile::CodeFile;
 use crate::utils::{execute_testcases, pack, submit};
 
-use args::Commands;
 use clap::Parser;
 use colored::Colorize;
 use eyre::{bail, Result};
 use handlers::leetcode::LeetCode;
 
 mod args;
+mod auth;
 mod file_parser;
 mod handlers;
 mod utils;
 
-const LC_COOKIE_ENV_KEY: &str = "LC_COOKIE";
 const GIT_README: &str = "README.md";
 const DAILY_CHALLENGE: &str = "daily_challenge.html";
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    let Some(command) = cli.command else {
+        return Ok(());
+    };
 
-    let cookie = std::env::var_os(LC_COOKIE_ENV_KEY)
-        .ok_or_else(|| eyre::eyre!("{} is not set in the environment.", LC_COOKIE_ENV_KEY))?
-        .into_string()
-        .map_err(|_| eyre::eyre!("Invalid Unicode found"))?;
+    let store = CredentialStore::new()?;
 
-    let lc = LeetCode::new().authenticate(&cookie)?;
+    if let Commands::Auth(auth_args) = command {
+        return handle_auth(store, auth_args);
+    }
 
-    match cli.command {
-        Some(Commands::Auth) => match lc.get_metadata() {
-            Ok(metadata) => println!("{}", metadata),
-            Err(err) => bail!(err),
-        },
-        Some(Commands::DailyChallenge { no_code_save }) => {
+    let lc = LeetCode::new().authenticate_from_store(store)?;
+    maybe_spawn_background_refresh(&lc.auth_config());
+
+    match command {
+        Commands::Auth(_) => unreachable!(),
+        Commands::DailyChallenge { no_code_save } => {
             let daily_challenge = lc.get_daily_challenge()?;
             println!("Today's Daily Challenge:\n{}", daily_challenge);
             let title = daily_challenge.question.titleSlug;
@@ -45,18 +51,17 @@ fn main() -> Result<()> {
             println!("Saved question as HTML to {}", DAILY_CHALLENGE.cyan());
             open::that(DAILY_CHALLENGE)?;
         }
-        Some(Commands::Question {
+        Commands::Question {
             question_name,
             no_code_save,
-        }) => {
+        } => {
             let question_name = if let Some(idx) = question_name.find("leetcode.com/problems/") {
                 let question_title = question_name[idx..]
                     .split_whitespace()
                     .next()
                     .expect("Should be Some since the find method succeed")
                     .split('/')
-                    .skip(2)
-                    .next()
+                    .nth(2)
                     .ok_or_else(|| eyre::eyre!("Invalid link, expected question identifier"))?;
                 question_title
             } else {
@@ -73,13 +78,13 @@ fn main() -> Result<()> {
             println!("Saved question as HTML to {}", filename.cyan());
             open::that(filename)?;
         }
-        Some(Commands::Run {
+        Commands::Run {
             file,
             testcase_file: testcases,
-        }) => {
+        } => {
             execute_testcases(file, testcases, &lc)?;
         }
-        Some(Commands::FastSubmit { file }) => {
+        Commands::FastSubmit { file } => {
             let code_file = if let Some(path) = file {
                 CodeFile::from_file(&path)?
             } else {
@@ -88,10 +93,10 @@ fn main() -> Result<()> {
 
             submit(&lc, code_file)?;
         }
-        Some(Commands::Submit {
+        Commands::Submit {
             file,
             testcase_file: testcases,
-        }) => {
+        } => {
             let (is_correct, code_file) = execute_testcases(file, testcases, &lc)?;
             if is_correct {
                 submit(&lc, code_file)?;
@@ -99,10 +104,131 @@ fn main() -> Result<()> {
                 bail!("Aborting submission due to failed testcase(s)".red().bold());
             }
         }
-        Some(Commands::Pack { file }) => pack(&lc, file)?,
-
-        None => {}
+        Commands::Pack { file } => pack(&lc, file)?,
     };
 
+    Ok(())
+}
+
+fn handle_auth(store: CredentialStore, args: AuthArgs) -> Result<()> {
+    if let Some(browser_path) = args.browser {
+        let resolved = find_chromium_binary(Some(&browser_path))?;
+        let mut config = store.load_config()?;
+        config.browser_path = Some(resolved.clone());
+        store.save_config(&config)?;
+        println!("Saved Chromium browser path: {}", resolved.display());
+
+        let has_other_action = args.login
+            || args.refresh
+            || args.status
+            || args.logout
+            || args.enable_auto_refresh
+            || args.disable_auto_refresh;
+        if !has_other_action {
+            return Ok(());
+        }
+    }
+
+    if args.logout {
+        store.clear_secrets()?;
+        disable_auto_refresh(&store)?;
+
+        let mut config = store.load_config()?;
+        config.username = None;
+        config.expires_at = None;
+        config.last_verified_at = None;
+        config.auto_refresh_enabled = false;
+        store.save_config(&config)?;
+
+        let profile_dir = store.browser_profile_dir();
+        if profile_dir.exists() {
+            std::fs::remove_dir_all(&profile_dir)?;
+        }
+        println!("Logged out and cleared stored credentials.");
+        return Ok(());
+    }
+
+    if args.enable_auto_refresh {
+        enable_auto_refresh(&store)?;
+        println!("Enabled periodic background session refresh.");
+        return Ok(());
+    }
+
+    if args.disable_auto_refresh {
+        disable_auto_refresh(&store)?;
+        println!("Disabled periodic background session refresh.");
+        return Ok(());
+    }
+
+    if args.refresh {
+        match refresh_session_silent(&store)? {
+            RefreshOutcome::RefreshedViaHttp => {
+                println!("Session verified via HTTP.");
+                return Ok(());
+            }
+            RefreshOutcome::RefreshedViaHeadlessCdp => {
+                println!("Session refreshed via headless browser.");
+                return Ok(());
+            }
+            RefreshOutcome::SkippedLockHeld => {
+                return Ok(());
+            }
+            RefreshOutcome::NoSession | RefreshOutcome::SessionExpired => {
+                bail!("Session missing or expired. Run `leetcode-runner-cli auth --login` in an interactive terminal.");
+            }
+        }
+    }
+
+    if args.status {
+        let config = store.load_config()?;
+        let keyring_state = match store.load_secrets() {
+            Ok(Some(_)) => "present".green().to_string(),
+            Ok(None) => "empty (signed out)".yellow().to_string(),
+            Err(err) => format!("error ({})", err).red().to_string(),
+        };
+        let username = config
+            .username
+            .as_deref()
+            .unwrap_or("<not signed in>");
+        let expires = config
+            .expires_at
+            .map(format_unix_utc)
+            .unwrap_or_else(|| "unknown".to_string());
+        let verified = config
+            .last_verified_at
+            .map(format_unix_utc)
+            .unwrap_or_else(|| "never".to_string());
+        let browser = config
+            .browser_path
+            .as_ref()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "auto-detect".to_string());
+
+        println!("{:18}: {}", "Username", username);
+        println!("{:18}: {}", "Keyring", keyring_state);
+        println!("{:18}: {}", "Cookie Expires", expires);
+        println!("{:18}: {}", "Last Verified", verified);
+        println!("{:18}: {}", "Browser", browser);
+        println!("{:18}: {}", "Auto-Refresh", scheduler_status_summary(&config));
+        println!("{:18}: {}", "Config File", store.config_path().display());
+        return Ok(());
+    }
+
+    if args.login {
+        let (secrets, config) = interactive_login_and_save(&store, true)?;
+        let uname = config.username.as_deref().unwrap_or("LeetCode user");
+        println!("{} {}", "Authenticated as".green().bold(), uname.cyan());
+        let lc = LeetCode::new().authenticate_with_session(store, secrets, config)?;
+        if let Ok(metadata) = lc.get_metadata() {
+            println!("{}", metadata);
+        }
+        return Ok(());
+    }
+
+    // Default `auth` / `-a`: verify current session or open interactive popup login
+    let (secrets, config) = verify_or_login(&store)?;
+    let lc = LeetCode::new().authenticate_with_session(store, secrets, config)?;
+    let metadata = lc.get_metadata()?;
+    println!("{}", metadata);
     Ok(())
 }

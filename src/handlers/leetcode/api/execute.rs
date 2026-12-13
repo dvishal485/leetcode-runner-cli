@@ -37,7 +37,6 @@ impl LeetCode<Authorized> {
         typed_code: String,
         data_input: String,
     ) -> Result<ExecutionResult> {
-        let client = &self.client;
         let url = format!(
             "https://leetcode.com/problems/{}/interpret_solution/",
             question_title
@@ -51,14 +50,11 @@ impl LeetCode<Authorized> {
             data_input,
         };
 
-        let data = client
-            .post(&url)
-            .json(&testcase)
-            .send()?
-            .json::<InterpretID>()
-            .wrap_err(
-                "Failed to parse JSON from LeetCode, Try again after sometime or renew your cookie",
-            )?;
+        let data: InterpretID = self.send_post_json_parsed(
+            &url,
+            &testcase,
+            || "Failed to parse JSON from LeetCode, Try again after sometime or run `leetcode-runner-cli auth --login`",
+        )?;
 
         let interpret_id = data.interpret_id;
 
@@ -67,12 +63,11 @@ impl LeetCode<Authorized> {
         loop {
             let url = format!("https://leetcode.com/submissions/detail/{interpret_id}/check/");
             // std::thread::sleep(std::time::Duration::from_secs(7));
-            let data = client
-                .get(&url)
-                .send()?
+            let data = self
+                .send_request(|client| client.get(&url))?
                 .json::<ExecutionResult>()
                 .wrap_err(
-                "Failed to parse JSON from LeetCode, Try again after sometime or renew your cookie",
+                "Failed to parse JSON from LeetCode, Try again after sometime or run `leetcode-runner-cli auth --login`",
             )?;
 
             match data {

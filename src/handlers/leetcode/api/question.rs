@@ -7,7 +7,6 @@ const GRAPHQL_URL: &str = "https://leetcode.com/graphql";
 
 impl LeetCode<Authorized> {
     pub fn get_daily_challenge(&self) -> Result<DailyChallenge> {
-        let client = &self.client;
         let query = GraphqlRequest {
             query: r#"
             query questionOfToday {
@@ -40,11 +39,6 @@ impl LeetCode<Authorized> {
             variables: "{}".to_string(),
         };
 
-        let data = client.post(GRAPHQL_URL).json(&query).send()?;
-
-        // println!("{:?}", data.text());
-        // todo!();
-
         #[derive(Deserialize)]
         #[allow(non_snake_case)]
         struct DailyChallengeWrapper {
@@ -55,30 +49,39 @@ impl LeetCode<Authorized> {
             data: DailyChallengeWrapper,
         }
 
-        Ok(data
-            .json::<Wrapper>()?
-            .data
-            .activeDailyCodingChallengeQuestion)
+        let wrapper: Wrapper = self.send_post_json_parsed(
+            GRAPHQL_URL,
+            &query,
+            || "Failed to parse daily challenge response from LeetCode",
+        )?;
+
+        Ok(wrapper.data.activeDailyCodingChallengeQuestion)
     }
 
     pub fn get_metadata(&self) -> Result<UserMetadata> {
-        let client = &self.client;
-        let data = client
-            .get("https://leetcode.com/api/problems/all/")
-            .send()
-            .wrap_err("Failed to fetch metadata from LeetCode")?;
+        let fetch = || -> Result<UserMetadata> {
+            let data = self
+                .send_request(|client| client.get("https://leetcode.com/api/problems/all/"))
+                .wrap_err("Failed to fetch metadata from LeetCode")?;
 
-        let metadata = data
-            .json::<UserMetadata>()
-            .wrap_err("Failed to parse metadata, Try renewing cookie")?;
-        if metadata.user_name.is_empty() {
-            bail!("Cookie invalid. Renew cookies");
+            data.json::<UserMetadata>()
+                .wrap_err("Failed to parse metadata, Try running `leetcode-runner-cli auth --login`")
+        };
+
+        match fetch() {
+            Ok(metadata) if !metadata.user_name.is_empty() => Ok(metadata),
+            Ok(_) | Err(_) => {
+                self.try_recover_session()?;
+                let metadata = fetch()?;
+                if metadata.user_name.is_empty() {
+                    bail!("Session invalid. Run `leetcode-runner-cli auth --login`");
+                }
+                Ok(metadata)
+            }
         }
-        Ok(metadata)
     }
 
     pub fn question_content(&self, title_slug: &str) -> Result<LeetcodeQuestion> {
-        let client = &self.client;
         let query = GraphqlRequest {
             query: r#"
             query questionContent($titleSlug: String!) {
@@ -93,8 +96,6 @@ impl LeetCode<Authorized> {
             })?,
         };
 
-        let data = client.post(GRAPHQL_URL).json(&query).send()?;
-
         #[derive(Deserialize)]
         struct QuestionWrapper {
             question: LeetcodeQuestion,
@@ -104,10 +105,14 @@ impl LeetCode<Authorized> {
             data: QuestionWrapper,
         }
 
-        Ok(data.json::<Data>().map(|op| op.data.question)?)
+        let parsed: Data = self.send_post_json_parsed(
+            GRAPHQL_URL,
+            &query,
+            || "Failed to parse question content from LeetCode",
+        )?;
+        Ok(parsed.data.question)
     }
     pub fn save_boiler_code(&self, title_slug: &str) -> Result<()> {
-        let client = &self.client;
         let query = r#"
             query questionEditorData($titleSlug: String!) {
                 question(titleSlug: $titleSlug) {
@@ -126,13 +131,10 @@ impl LeetCode<Authorized> {
         let variables = serde_json::to_string(&Variables {
             titleSlug: title_slug.to_string(),
         })?;
-        let boiler_code = client
-            .post(GRAPHQL_URL)
-            .json(&GraphqlRequest {
-                query: query.to_string(),
-                variables,
-            })
-            .send()?;
+        let req_body = GraphqlRequest {
+            query: query.to_string(),
+            variables,
+        };
 
         #[derive(Debug, Deserialize)]
         #[allow(non_snake_case)]
@@ -147,7 +149,15 @@ impl LeetCode<Authorized> {
         struct Wrapper {
             data: WrapperData,
         }
-        let boiler_code_vector = boiler_code.json::<Wrapper>()?.data.question.codeSnippets;
+        let boiler_code_vector = self
+            .send_post_json_parsed::<_, Wrapper, _>(
+                GRAPHQL_URL,
+                &req_body,
+                || "Failed to parse boilerplate code from LeetCode",
+            )?
+            .data
+            .question
+            .codeSnippets;
 
         let mut boiler_code_vector = boiler_code_vector
             .into_iter()
@@ -192,8 +202,6 @@ impl LeetCode<Authorized> {
     }
 
     pub fn question_metadata(&self, title_slug: &str) -> Result<Question> {
-        let client = &self.client;
-
         let query = GraphqlRequest {
             query: r#"
             query consolePanelConfig($titleSlug: String!) {
@@ -215,11 +223,6 @@ impl LeetCode<Authorized> {
                 titleSlug: title_slug.to_string(),
             })?,
         };
-        let data = client
-            .post(GRAPHQL_URL)
-            .json(&query)
-            .send()
-            .wrap_err("Failed to fetch question id from LeetCode")?;
 
         #[derive(Debug, Deserialize)]
         struct QuestionWrapper {
@@ -231,8 +234,11 @@ impl LeetCode<Authorized> {
             data: QuestionWrapper,
         }
 
-        data.json::<Data>()
-            .wrap_err("Failed to parse question id from LeetCode")
-            .map(|opt| opt.data.question)
+        self.send_post_json_parsed::<_, Data, _>(
+            GRAPHQL_URL,
+            &query,
+            || "Failed to parse question id from LeetCode",
+        )
+        .map(|opt| opt.data.question)
     }
 }
