@@ -1,224 +1,366 @@
-# leetcode-runner-cli
+# LeetCode Runner CLI
 
-Executes leetcode testcases and submits your solution through CLI interface
+Run LeetCode example testcases, execute custom testcases, and submit solutions from
+the command line.
 
-[![Crates.io](https://img.shields.io/crates/v/leetcode-runner-cli)](https://crates.io/crates/leetcode-runner-cli/)
-[![GitHub license](https://img.shields.io/github/license/dvishal485/leetcode-runner-cli)](/LICENSE)
+[![Crates.io](https://img.shields.io/crates/v/leetcode-runner-cli)](https://crates.io/crates/leetcode-runner-cli)
+[![GitHub license](https://img.shields.io/github/license/dvishal485/leetcode-runner-cli)](LICENSE)
 [![GitHub issues](https://img.shields.io/github/issues/dvishal485/leetcode-runner-cli)](https://github.com/dvishal485/leetcode-runner-cli/issues)
 
-![Leetcode Runner CLI Banner](cli-banner.png)
+![LeetCode Runner CLI banner](cli-banner.png)
 
-**Disclaimer :** This is not an official Leetcode tool. I am not affiliated with Leetcode in any way. This tool is not endorsed by leetcode.
+> **Disclaimer:** This is an independent project and is not affiliated with,
+> endorsed by, or officially supported by LeetCode.
 
----
+## Features
+
+- Interactive browser-based authentication for email/password and OAuth accounts
+- Secure session storage in the operating system keyring
+- Automatic session verification and optional background refresh
+- Fetch a named question or today's daily challenge
+- Run default or custom testcases
+- Submit solutions after or without a testcase run
+- Pack a solution and question description into a directory
+- Support for 18 built-in language mappings
+
+## Requirements
+
+- A [Rust toolchain](https://www.rust-lang.org/tools/install) when building from source
+- [Nix](https://nixos.org/download/) with flakes enabled for the reproducible Nix build
+- A LeetCode account
+- A desktop keyring and an installed Chromium-based browser for interactive sign-in
+
+Linux authentication additionally requires a running Secret Service provider, such as
+`gnome-keyring` or `kwallet`, and may require `pkg-config` and OpenSSL development packages.
 
 ## Installation
 
-### Using Cargo
-
-1. If you have [Cargo installed](https://doc.rust-lang.org/cargo/getting-started/installation.html) on your system then you can install the tool using the following command.
-
-    ```bash
-    cargo install leetcode-runner-cli
-    ```
-
-### Using pre-built binaries
-
-1. Go to the [Releases section](https://github.com/dvishal485/leetcode-runner-cli/releases) and download the appropriate binary for your system.
-
-2. Place the binary in appropriate location and add the location in your PATH environment variable.
-
-### Building from source
-
-1. Install [rust from here](https://www.rust-lang.org/tools/install) to compile the source code.
-
-1. Clone the repository and move to the repository directory.
-
-    ```bash
-    git clone https://github.com/dvishal485/leetcode-runner-cli.git
-    cd leetcode-runner-cli
-    ```
-
-1. Compile and install the binary.
-
-    ```bash
-    cargo install --path .
-    ```
-
-#### Platform Specific Instructions
-
-Depending on your platform you may need to install certain tools to be able to compile or store credentials successfully.
-
-- **Linux / Ubuntu**:
-  - To compile from source, you may need `apt-get install pkg-config libssl-dev -y`.
-  - Authentication uses the OS Secret Service via D-Bus. Ensure a desktop keyring daemon such as `gnome-keyring` or `kwallet` is installed, running, and unlocked.
-  - A Chromium-based browser (`google-chrome`, `chromium`, `brave-browser`, or `microsoft-edge`) is used for interactive sign-in.
-- **macOS**: Uses Keychain for credential storage and installed Chromium-based browsers (Chrome, Brave, Edge, Chromium) for sign-in.
-- **Windows**: Uses Windows Credential Manager and installed Chromium-based browsers (Chrome, Edge, Brave, Chromium) for sign-in.
-
----
-
-## Usage
-
-### Authentication
-
-1. Sign in with your LeetCode account (supports email/password, GitHub/Google OAuth, and Cloudflare challenges):
-
-    ```bash
-    leetcode-runner-cli auth
-    ```
-
-   This opens a chromeless Chromium popup window to LeetCode's login page. Once you sign in, the window closes automatically and your session tokens (`LEETCODE_SESSION`, `csrftoken`) are saved securely in your **OS Keyring** (macOS Keychain, Windows Credential Manager, or Linux Secret Service).
-
-   Non-sensitive metadata (username, expiry, browser path, and preferences) is stored in `config.json` in your OS config directory:
-   - **Linux:** `~/.config/leetcode-runner-cli/config.json`
-   - **macOS:** `~/Library/Application Support/com.dvishal485.leetcode-runner-cli/config.json`
-   - **Windows:** `%APPDATA%\dvishal485\leetcode-runner-cli\config\config.json`
-
-2. Useful authentication commands:
-
-    ```bash
-    leetcode-runner-cli -a                        # Verify session (or sign in if needed)
-    leetcode-runner-cli auth --login              # Force fresh login / switch accounts
-    leetcode-runner-cli auth --status             # Show username, keyring, expiry, and auto-refresh status
-    leetcode-runner-cli auth --refresh            # Silently verify or renew session cookies
-    leetcode-runner-cli auth --logout             # Clear keyring secrets, browser profile, and auto-refresh task
-    leetcode-runner-cli auth --browser /path/to/chrome
-    leetcode-runner-cli auth --enable-auto-refresh   # Install periodic OS-native background refresh
-    leetcode-runner-cli auth --disable-auto-refresh  # Remove periodic background refresh
-    ```
-
----
-
-### Commands
+### Cargo
 
 ```bash
-leetcode-runner-cli [COMMAND] [OPTIONS <option>]
+cargo install leetcode-runner-cli
 ```
 
-| Commands           | Description                                    | Arguments                    |
-| :----------------- | :--------------------------------------------- | :--------------------------- |
-| `-h, --help`       | Prints help information                        | -                            |
-| `-V, --version`    | Prints version information                     | -                            |
-| `-a, auth`         | Authenticate and manage session                | `--login`, `--status`, `--refresh`, `--logout`, `--browser`, `--enable-auto-refresh`, `--disable-auto-refresh` |
-| `-d, daily`        | Fetch daily challenge question                 | -                            |
-| `-q, question`     | Question title / url to fetch                  | [QUESTION_NAME] (required)   |
-| `-r, run`          | Execute file with default/specified testcases  | -f [FILE] -t [TESTCASE_FILE] |
-| `-s, submit`       | Submit solution after passing testcases        | -f [FILE]                    |
-| `-fs, fast-submit` | Submit solution without checking for testcase  | -f [FILE]                    |
-| `-p, pack`         | Pack your solution and question in a directory | -f [FILE]                    |
+### Pre-built binaries
 
-You can always look into a commands usage by passing `--help`.
+Download the appropriate archive from the
+[GitHub Releases](https://github.com/dvishal485/leetcode-runner-cli/releases) page,
+extract it, and place the executable on your `PATH`.
 
-### File changes
+### Build from source
 
-If you fetch the question from the CLI (using `-d` or `-q`), then tool will automatically add the required changes in the boiler plate code.
+```bash
+git clone https://github.com/dvishal485/leetcode-runner-cli.git
+cd leetcode-runner-cli
+cargo install --path .
+```
 
-But if you are using your own code, then you need to make the following changes :
+For a Linux source build, install the required native packages first. For example,
+on Debian/Ubuntu:
 
-The file you submit to leetcode shouldn't have driver code like main function or struct definition. But no need to manually remove it. The tool will automatically remove the driver code and submit the solution to leetcode. All you need to do is put the delimiters `#LCSTART` and `#LCEND` in your solution file in comments, and *place leetcode problem link anywhere* in the file.
+```bash
+sudo apt-get install pkg-config libssl-dev
+```
 
-For example :
+### Nix
+
+The repository includes a Nix flake that builds the CLI with its Rust toolchain and
+native dependencies. Flakes must be enabled in your Nix configuration.
+
+Run directly from GitHub without cloning:
+
+```bash
+nix run github:dvishal485/leetcode-runner-cli -- --help
+nix run github:dvishal485/leetcode-runner-cli -- auth
+```
+
+Install from the GitHub flake:
+
+```bash
+nix profile install github:dvishal485/leetcode-runner-cli
+leetcode-runner-cli --help
+```
+
+From a cloned checkout, build the default package or enter the development shell:
+
+```bash
+git clone https://github.com/dvishal485/leetcode-runner-cli.git
+cd leetcode-runner-cli
+
+nix build
+./result/bin/leetcode-runner-cli --help
+
+nix develop
+cargo test
+```
+
+The development shell provides Rust, Clippy, rustfmt, `pkg-config`, OpenSSL, and
+AWS-LC. If you use NixOS and have not enabled flakes, add `nix-command flakes` to
+the Nix experimental features for the commands above.
+
+### Platform notes
+
+- **Linux:** Use an active, unlocked desktop keyring. Supported Chromium-based
+  browser executables include Chrome, Chromium, Brave, and Microsoft Edge.
+- **macOS:** Session secrets use macOS Keychain.
+- **Windows:** Session secrets use Windows Credential Manager.
+
+## Quick start
+
+```bash
+# Sign in interactively
+leetcode-runner-cli auth
+
+# Fetch a question and generate boilerplate code
+leetcode-runner-cli question koko-eating-bananas
+
+# Run the example testcases
+leetcode-runner-cli run --file main.rs
+
+# Run custom testcases
+leetcode-runner-cli run --file main.rs --testcase-file testcase.txt
+
+# Run testcases and submit only when they pass
+leetcode-runner-cli submit --file main.rs
+
+# Submit immediately
+leetcode-runner-cli fast-submit --file main.rs
+```
+
+All commands accept `--help`. Subcommands also accept `-h`.
+
+## Authentication
+
+Run `leetcode-runner-cli auth` to verify the current session or open the interactive
+LeetCode sign-in window. Email/password, GitHub, and Google sign-in flows are supported
+when they are available through LeetCode.
+
+The session cookies `LEETCODE_SESSION` and `csrftoken` are stored in the OS keyring.
+Non-sensitive configuration is stored as `config.json`:
+
+| Platform | Config directory |
+| :------- | :--------------- |
+| Linux | `~/.config/leetcode-runner-cli/config.json` |
+| macOS | `~/Library/Application Support/com.dvishal485.leetcode-runner-cli/config.json` |
+| Windows | `%APPDATA%\dvishal485\leetcode-runner-cli\config\config.json` |
+
+Authentication commands:
+
+```bash
+leetcode-runner-cli auth --login                  # Force a fresh browser login
+leetcode-runner-cli auth --status                 # Show session and scheduler status
+leetcode-runner-cli auth --refresh                # Verify or refresh the session
+leetcode-runner-cli auth --logout                 # Remove secrets and browser data
+leetcode-runner-cli auth --browser /path/to/chrome
+leetcode-runner-cli auth --enable-auto-refresh    # Enable OS-native periodic refresh
+leetcode-runner-cli auth --disable-auto-refresh   # Disable periodic refresh
+```
+
+Auto-refresh uses a systemd user timer on Linux, launchd on macOS, or Task Scheduler
+on Windows. The default refresh interval is three days.
+
+See [Authentication](docs/authentication.md) for storage, browser, and logout details.
+
+## Commands
+
+The top-level command form is:
+
+```text
+leetcode-runner-cli [COMMAND] [OPTIONS]
+```
+
+| Command | Alias | Description | Options |
+| :------ | :---- | :---------- | :------ |
+| `auth` | `-a` | Authenticate and manage the stored session | `--login`, `--status`, `--refresh`, `--logout`, `--browser`, `--enable-auto-refresh`, `--disable-auto-refresh` |
+| `daily-challenge` | `-d` | Fetch today's daily challenge | `--no-code-save` |
+| `question` | `-q` | Fetch a question by title slug or LeetCode URL | `QUESTION_NAME`, `--no-code-save` |
+| `run` | `-r` | Execute code with default or custom testcases | `--file`, `--testcase-file` |
+| `submit` | `-s` | Run testcases, then submit if all pass | `--file`, `--testcase-file` |
+| `fast-submit` | `-fs` | Submit without a testcase run | `--file` |
+| `pack` | `-p` | Pack the solution and question description | `--file` |
+
+## Solution files
+
+For `run`, `submit`, `fast-submit`, and `pack`, pass `--file` or run the command from
+a directory containing the solution:
+
+```bash
+leetcode-runner-cli run --file src/main.rs
+leetcode-runner-cli submit --file src/main.rs
+```
+
+When `--file` is omitted, the CLI scans the current directory for supported source
+files. It prefers a file whose name starts with `main`; otherwise it uses the first
+supported file found.
+
+### Problem link
+
+The source file must contain a LeetCode problem URL in a comment:
+
+```text
+// https://leetcode.com/problems/two-sum/
+```
+
+The title slug is used to identify the problem. Both full URLs and the title slug
+are accepted by `question`.
+
+### Solution delimiters
+
+Commands executing or submitting code extract only the solution section marked with
+`#LCSTART` and `#LCEND` where present.
 
 ```rust
+// https://leetcode.com/problems/two-sum/
+
 struct Solution;
 
 // #LCSTART
-
 impl Solution {
     pub fn two_sum(nums: Vec<i32>, target: i32) -> Vec<i32> {
-        // real magic here
+        // solution
+        vec![]
     }
-} // #LCEND https://leetcode.com/problems/two-sum/ 
+}
+// #LCEND
 
 fn main() {
- // can have anything which may assist you
+    // Optional local driver code
 }
 ```
 
-- In case link is not found, the tool will exit with error message for the same.
-- In case start delimiter is not found, the tool will run till the end delimiter.
-- In case end delimiter is not found, the tool will run till the end of file.
-- In case both start and end delimiters are not found, the tool will default to the whole file.
+- If `#LCSTART` is missing, extraction begins at the beginning of the file.
+- If `#LCEND` is missing, extraction continues to the end of the file.
+- If neither delimiter exists, the entire file is sent.
+- Content after `#LCEND` is excluded.
 
-### Example usage
+When `question` or `daily-challenge` saves boilerplate code, delimiters and the problem
+link are prepared automatically. Use `--no-code-save` to skip code generation.
 
-The file name need not to be specified explicitly with `--file` or `-f` as it is an optional field. [Check out Note below for more information](#note)
+## Testcases
 
-- Fetch question [koko-eating-bananas](https://leetcode.com/problems/koko-eating-bananas/)
+Without `--testcase-file`, the CLI fetches the LeetCode example testcases and writes
+them to `testcase.txt` in the current directory.
 
-    ```bash
-    leetcode-runner-cli -q koko-eating-bananas
-    ```
+```bash
+leetcode-runner-cli run
+# Creates testcase.txt and runs the example testcases
+```
 
-    *OR*
+To provide custom cases, create a file containing argument values in LeetCode's
+newline-separated format. For example, a two-argument problem might use:
 
-    ```bash
-    leetcode-runner-cli -q https://leetcode.com/problems/koko-eating-bananas/
-    ```
+```text
+[2,7,11,15]
+9
+```
 
-- Run src/main.rs with default testcases for question [koko-eating-bananas](https://leetcode.com/problems/koko-eating-bananas/)
+Use each argument on a separate line and provide all required arguments for a single
+case. Separate multiple testcase cases as required by LeetCode's
+`data_input` format.
 
-    ```bash
-    leetcode-runner-cli -r --file /src/main.rs
-    ```
+```bash
+leetcode-runner-cli run --testcase-file testcase.txt
+leetcode-runner-cli submit --testcase-file testcase.txt
+```
 
-- Run src/main.rs with custom testcase file
+## Fetching questions
 
-    ```bash
-    leetcode-runner-cli -r -t testcase.txt --file /src/main.rs
-    ```
+```bash
+# By title slug
+leetcode-runner-cli question koko-eating-bananas
 
-- Submit src/main.rs to leetcode
+# By URL
+leetcode-runner-cli question https://leetcode.com/problems/koko-eating-bananas/
 
-    ```bash
-    leetcode-runner-cli -s --file /src/main.rs
-    ```
+# Today's daily challenge
+leetcode-runner-cli daily-challenge
 
-    Note : This will first execute the default testcases (or the specified testcases if given) and then submit the solution to leetcode only if the testcases pass as a preventive measure to avoid submitting wrong solution.
+# Fetch the HTML without generating boilerplate code
+leetcode-runner-cli question koko-eating-bananas --no-code-save
+leetcode-runner-cli daily-challenge --no-code-save
+```
 
-- Submit src/main.rs to leetcode without running testcases
+Fetched question HTML is saved as `<title-slug>.html` (or `daily_challenge.html`) and
+opened in the default browser.
 
-    ```bash
-    leetcode-runner-cli -fs -f /src/main.rs
-    ```
+## Packing solutions
 
-- Pack your code and question into a directory to maintain your progress or upload on Git
+```bash
+leetcode-runner-cli pack --file src/main.rs
+```
 
-    ```bash
-    leetcode-runner-cli -p --file /src/main.rs
-    ```
+Packing creates a directory named after the problem slug. It contains a solution
+file named `main.<extension>` and a `README.md` containing the problem description.
+The directory containing the solution is also updated with links in `README.md`.
 
-#### Note
+## Supported languages
 
-1. [Code file should have the link of question in the comments](#file-changes) for the following examples.
-2. If you don't specify file location then the tool will search for code in the current directory and use it by default.
-3. If there are multiple files, then the tool will use file named `main` or the first file it finds in case there is no `main` file.
+| Language | File extension | LeetCode language ID |
+| :------- | :------------- | :------------------- |
+| Rust | `.rs` | `rust` |
+| Python 3 | `.py` | `python3` |
+| C++ | `.cpp` | `cpp` |
+| Java | `.java` | `java` |
+| C | `.c` | `c` |
+| JavaScript | `.js` | `javascript` |
+| Go | `.go` | `go` |
+| Kotlin | `.kt` | `kotlin` |
+| Swift | `.swift` | `swift` |
+| TypeScript | `.ts` | `typescript` |
+| C# | `.cs` | `csharp` |
+| Ruby | `.rb` | `ruby` |
+| Scala | `.scala` | `scala` |
+| PHP | `.php` | `php` |
+| Racket | `.rkt` | `racket` |
+| Erlang | `.erl` | `erlang` |
+| Elixir | `.ex` | `elixir` |
+| Dart | `.dart` | `dart` |
 
-So, in the above examples, you can simply do `cd ./src` and then run the following commands :
+Language support is implemented in
+[`src/file_parser/language.rs`](src/file_parser/language.rs).
 
-- Execute with custom testcases : `leetcode-runner-cli -r -t testcase.txt`
-- Execute with default testcases : `leetcode-runner-cli -r`
-- Submit : `leetcode-runner-cli -s`
-- Submit without running testcases : `leetcode-runner-cli -fs`
-- Pack code : `leetcode-runner-cli -p`
-  
----
+## Troubleshooting
 
-## Languages supported
+### Authentication or keyring errors
 
-This is a generic module that can be used to run any language. It only needs a mapping to the `language` on leetcode and `extension` of the file.
+On Linux, ensure a Secret Service provider is installed, running, and unlocked. Re-run
+authentication with `leetcode-runner-cli auth --login` after fixing keyring or browser
+configuration.
 
-Currently, the following languages are added by default :
-Rust, Python3, Cpp, Java, C, Javascript, Go, Kotlin, Swift, Typescript, Csharp, Ruby, Scala, PHP, Racket, Erlang, Elixir, Dart.
+### Browser not detected
 
-More languages can be added manually as per requirement by [changing enum](https://github.com/dvishal485/leetcode-runner-cli/blob/main/src/file_parser/language.rs) in the `src/file_parser/language.rs` file.
+Save an explicit Chromium-compatible executable path:
 
----
+```bash
+leetcode-runner-cli auth --browser /absolute/path/to/browser
+```
 
-## License & Copyright
+### Invalid or missing problem link
 
-- This Project is [Apache-2.0](./LICENSE) Licensed
-- Copyright 2023 [Vishal Das](https://github.com/dvishal485)
+Add the full LeetCode problem URL to a comment in the source file before running,
+submitting, or packing:
 
----
+```text
+// https://leetcode.com/problems/two-sum/
+```
+
+## Contributing
+
+Issues and pull requests are welcome.
+
+```bash
+git clone https://github.com/dvishal485/leetcode-runner-cli.git
+cd leetcode-runner-cli
+cargo test
+cargo fmt --check
+cargo clippy --all-targets --all-features
+```
+
+## Documentation
+
+- [Usage guide](docs/usage.md)
+- [Authentication guide](docs/authentication.md)
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).

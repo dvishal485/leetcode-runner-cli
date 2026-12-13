@@ -1,0 +1,108 @@
+# Usage guide
+
+This guide describes the command-line workflows provided by LeetCode Runner CLI.
+
+## Authenticate
+
+Before fetching or submitting anything, authenticate once:
+
+```bash
+leetcode-runner-cli auth
+```
+
+Use `leetcode-runner-cli auth --status` at any time to inspect the session and
+keyring state.
+
+## Fetch a question
+
+```bash
+leetcode-runner-cli question two-sum
+leetcode-runner-cli question https://leetcode.com/problems/two-sum/
+leetcode-runner-cli daily-challenge
+```
+
+The question command saves an HTML description and, unless `--no-code-save` is set,
+boilerplate code using the detected language. The daily-challenge command uses
+`daily_challenge.html`; the named-question command uses `<title-slug>.html`.
+
+## Identify a source file
+
+Pass `--file` explicitly:
+
+```bash
+leetcode-runner-cli run --file solutions/two-sum.rs
+```
+
+Or omit `--file` to search the current directory. The CLI prefers a file starting
+with `main`, then falls back to the first recognized source file.
+
+The source file must include a LeetCode URL and must use a supported extension.
+
+## Select solution code
+
+Place the LeetCode answer between language-appropriate comment delimiters:
+
+```text
+#LCSTART
+#LCEND
+```
+
+The markers can be plain comment text. Text outside this range is ignored during
+execution and submission. If only one marker is present, extraction extends to the
+corresponding beginning or end of the file.
+
+## Run testcases
+
+Run LeetCode's example cases:
+
+```bash
+leetcode-runner-cli run
+```
+
+This writes the examples to `testcase.txt` before sending them to LeetCode.
+
+Run a custom testcase file:
+
+```bash
+leetcode-runner-cli run --testcase-file testcase.txt
+```
+
+The file contents use LeetCode's newline-separated argument format.
+
+## Submit
+
+The test-first submission command runs the selected testcases and submits only when
+they pass:
+
+```bash
+leetcode-runner-cli submit --file main.rs
+```
+
+To skip local/remote testcase execution and submit immediately:
+
+```bash
+leetcode-runner-cli fast-submit --file main.rs
+```
+
+## Pack
+
+Create a problem directory containing the source solution and problem description:
+
+```bash
+leetcode-runner-cli pack --file main.rs
+```
+
+The directory is named after the problem title slug and includes `main.<extension>` and
+`README.md`.
+
+## Command reference
+
+```bash
+leetcode-runner-cli --help
+leetcode-runner-cli run --help
+leetcode-runner-cli submit --help
+leetcode-runner-cli fast-submit --help
+leetcode-runner-cli question --help
+leetcode-runner-cli daily-challenge --help
+leetcode-runner-cli pack --help
+```

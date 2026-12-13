@@ -6,6 +6,7 @@ authors = ["Vishal Das"]
 description = "A tool to execute and submit leetcode problems from the command line"
 readme = "README.md"
 repository = "https://github.com/dvishal485/leetcode-runner-cli"
+documentation = "https://github.com/dvishal485/leetcode-runner-cli#readme"
 license = "Apache-2.0"
 keywords = ["leetcode", "leetcode-cli", "leetcode-questions"]
 categories = ["command-line-utilities"]
