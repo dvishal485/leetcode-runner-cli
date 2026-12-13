@@ -1,13 +1,13 @@
 use std::cell::RefCell;
 
 use color_eyre::eyre::{self, Context, Result};
-use reqwest::header::{HeaderMap, HeaderValue, COOKIE, ORIGIN, REFERER, USER_AGENT};
-use serde::de::DeserializeOwned;
+use reqwest::header::{COOKIE, HeaderMap, HeaderValue, ORIGIN, REFERER, USER_AGENT};
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
-use crate::auth::cdp::{verify_session_with_graphql, CHROME_USER_AGENT};
+use crate::auth::cdp::{CHROME_USER_AGENT, verify_session_with_graphql};
 use crate::auth::storage::{
-    harvest_set_cookie_headers, AuthConfig, CredentialStore, SessionSecrets,
+    AuthConfig, CredentialStore, SessionSecrets, harvest_set_cookie_headers,
 };
 use crate::auth::{ensure_session_loaded, recover_expired_session};
 use crate::file_parser::codefile::CodeFile;

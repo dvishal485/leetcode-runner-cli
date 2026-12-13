@@ -170,21 +170,23 @@ mod tests {
             _ => panic!("expected Auth"),
         }
 
-        let cli = Cli::try_parse_from(["leetcode-runner-cli", "auth", "--disable-auto-refresh"])
-            .unwrap();
+        let cli =
+            Cli::try_parse_from(["leetcode-runner-cli", "auth", "--disable-auto-refresh"]).unwrap();
         match cli.command {
             Some(Commands::Auth(a)) => assert!(a.disable_auto_refresh),
             _ => panic!("expected Auth"),
         }
 
         // Conflicting flags rejected
-        assert!(Cli::try_parse_from([
-            "leetcode-runner-cli",
-            "auth",
-            "--enable-auto-refresh",
-            "--disable-auto-refresh",
-        ])
-        .is_err());
+        assert!(
+            Cli::try_parse_from([
+                "leetcode-runner-cli",
+                "auth",
+                "--enable-auto-refresh",
+                "--disable-auto-refresh",
+            ])
+            .is_err()
+        );
     }
 
     #[test]
@@ -201,8 +203,8 @@ mod tests {
             _ => panic!("expected Question"),
         }
 
-        let cli = Cli::try_parse_from(["leetcode-runner-cli", "-q", "#875", "--no-code-save"])
-            .unwrap();
+        let cli =
+            Cli::try_parse_from(["leetcode-runner-cli", "-q", "#875", "--no-code-save"]).unwrap();
         match cli.command {
             Some(Commands::Question {
                 question_name,

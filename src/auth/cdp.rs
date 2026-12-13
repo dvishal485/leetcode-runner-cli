@@ -3,15 +3,15 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use color_eyre::eyre::{self, bail, Context, Result};
+use color_eyre::eyre::{self, Context, Result, bail};
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::net::TcpStream;
-use tokio_tungstenite::{connect_async, tungstenite::Message, MaybeTlsStream, WebSocketStream};
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
 
 use super::storage::{
-    harvest_set_cookie_headers, now_unix_secs, AuthConfig, CredentialStore, SessionSecrets,
+    AuthConfig, CredentialStore, SessionSecrets, harvest_set_cookie_headers, now_unix_secs,
 };
 
 const LEETCODE_LOGIN_URL: &str = "https://leetcode.com/accounts/login/";
@@ -92,13 +92,15 @@ pub fn find_chromium_binary(override_path: Option<&Path>) -> Result<PathBuf> {
     {
         let mut candidates = Vec::new();
         for env_key in ["ProgramFiles", "ProgramFiles(x86)"] {
-            let base = std::env::var_os(env_key).map(PathBuf::from).unwrap_or_else(|| {
-                if env_key == "ProgramFiles" {
-                    PathBuf::from(r"C:\Program Files")
-                } else {
-                    PathBuf::from(r"C:\Program Files (x86)")
-                }
-            });
+            let base = std::env::var_os(env_key)
+                .map(PathBuf::from)
+                .unwrap_or_else(|| {
+                    if env_key == "ProgramFiles" {
+                        PathBuf::from(r"C:\Program Files")
+                    } else {
+                        PathBuf::from(r"C:\Program Files (x86)")
+                    }
+                });
             candidates.push(base.join(r"Google\Chrome\Application\chrome.exe"));
             candidates.push(base.join(r"Microsoft\Edge\Application\msedge.exe"));
             candidates.push(base.join(r"BraveSoftware\Brave-Browser\Application\brave.exe"));
@@ -106,7 +108,8 @@ pub fn find_chromium_binary(override_path: Option<&Path>) -> Result<PathBuf> {
         }
         if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
             candidates.push(local_app_data.join(r"Google\Chrome\Application\chrome.exe"));
-            candidates.push(local_app_data.join(r"BraveSoftware\Brave-Browser\Application\brave.exe"));
+            candidates
+                .push(local_app_data.join(r"BraveSoftware\Brave-Browser\Application\brave.exe"));
             candidates.push(local_app_data.join(r"Chromium\Application\chrome.exe"));
         }
         for path in candidates {
@@ -184,7 +187,12 @@ pub fn capture_session_via_cdp(
         .build()
         .wrap_err("Failed to initialize async runtime for CDP")?;
 
-    let result = rt.block_on(poll_cdp_cookies(&ws_url, clear_existing, timeout, &mut guard));
+    let result = rt.block_on(poll_cdp_cookies(
+        &ws_url,
+        clear_existing,
+        timeout,
+        &mut guard,
+    ));
     guard.terminate();
     result
 }
@@ -238,7 +246,10 @@ fn wait_for_cdp_ws_url(port: u16, guard: &mut ChildGuard, timeout: Duration) -> 
         std::thread::sleep(Duration::from_millis(200));
     }
 
-    bail!("Timed out waiting for Chrome DevTools Protocol endpoint on port {}", port)
+    bail!(
+        "Timed out waiting for Chrome DevTools Protocol endpoint on port {}",
+        port
+    )
 }
 
 async fn poll_cdp_cookies(
@@ -375,8 +386,8 @@ async fn send_cdp_command(
 
         match msg.wrap_err("Error reading CDP WebSocket frame")? {
             Message::Text(txt) => {
-                let parsed: Value = serde_json::from_str(&txt)
-                    .wrap_err("Failed to parse CDP JSON response")?;
+                let parsed: Value =
+                    serde_json::from_str(&txt).wrap_err("Failed to parse CDP JSON response")?;
                 if parsed.get("id").and_then(|v| v.as_u64()) == Some(id) {
                     if let Some(err) = parsed.get("error") {
                         bail!("CDP error for {}: {}", method, err);
@@ -405,7 +416,10 @@ fn extract_leetcode_cookies(result: &Value) -> Option<(SessionSecrets, Option<i6
     let mut expires: Option<i64> = None;
 
     for cookie_obj in cookies {
-        let name = cookie_obj.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        let name = cookie_obj
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
         let value = cookie_obj
             .get("value")
             .and_then(|v| v.as_str())
@@ -637,8 +651,7 @@ mod tests {
 
     #[test]
     fn parse_user_status_handles_signed_in_signed_out_and_http_errors() {
-        let signed_in =
-            r#"{"data":{"userStatus":{"isSignedIn":true,"username":"dvishal485"}}}"#;
+        let signed_in = r#"{"data":{"userStatus":{"isSignedIn":true,"username":"dvishal485"}}}"#;
         let status = parse_user_status_response(200, signed_in).unwrap();
         assert!(status.is_signed_in);
         assert_eq!(status.username.as_deref(), Some("dvishal485"));

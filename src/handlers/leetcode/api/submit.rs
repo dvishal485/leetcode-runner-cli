@@ -1,6 +1,6 @@
 use crate::handlers::leetcode::*;
 
-use color_eyre::eyre::{bail, Context, Result};
+use color_eyre::eyre::{Context, Result, bail};
 
 impl LeetCode<Authorized> {
     pub fn submit(&self, codefile: &CodeFile) -> Result<SubmissionResult> {
@@ -63,7 +63,9 @@ impl LeetCode<Authorized> {
                             println!("Status : Execution Started");
                         }
                         PendingState::Success => {
-                            bail!("Your code was executed successfully but we failed to parse result\nCheck on leetcode manually");
+                            bail!(
+                                "Your code was executed successfully but we failed to parse result\nCheck on leetcode manually"
+                            );
                         }
                         PendingState::Unknown => {
                             bail!(

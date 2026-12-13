@@ -3,9 +3,9 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use color_eyre::eyre::{self, Context, Result};
 use cookie::Cookie;
 use directories::ProjectDirs;
-use color_eyre::eyre::{self, Context, Result};
 use reqwest::header::{HeaderMap, SET_COOKIE};
 use serde::{Deserialize, Serialize};
 
@@ -118,14 +118,16 @@ impl CredentialStore {
                 Ok(Some(secrets))
             }
             Err(keyring::Error::NoEntry) => Ok(None),
-            Err(err) => Err(map_keyring_error(err)).wrap_err("Failed to read session from OS keyring"),
+            Err(err) => {
+                Err(map_keyring_error(err)).wrap_err("Failed to read session from OS keyring")
+            }
         }
     }
 
     pub fn save_secrets(&self, secrets: &SessionSecrets) -> Result<()> {
         let entry = Self::keyring_entry()?;
-        let serialized = serde_json::to_string(secrets)
-            .wrap_err("Failed to serialize session secrets")?;
+        let serialized =
+            serde_json::to_string(secrets).wrap_err("Failed to serialize session secrets")?;
         entry
             .set_password(&serialized)
             .map_err(map_keyring_error)
@@ -136,7 +138,9 @@ impl CredentialStore {
         let entry = Self::keyring_entry()?;
         match entry.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(err) => Err(map_keyring_error(err)).wrap_err("Failed to clear session from OS keyring"),
+            Err(err) => {
+                Err(map_keyring_error(err)).wrap_err("Failed to clear session from OS keyring")
+            }
         }
     }
 
@@ -170,13 +174,16 @@ impl CredentialStore {
         let target = self.config_path();
         let tmp_name = format!(".{}.{}.tmp", CONFIG_FILE_NAME, std::process::id());
         let tmp_path = self.config_dir.join(tmp_name);
-        let serialized = serde_json::to_string_pretty(config)
-            .wrap_err("Failed to serialize auth config")?;
+        let serialized =
+            serde_json::to_string_pretty(config).wrap_err("Failed to serialize auth config")?;
 
         {
             use std::io::Write;
             let mut file = std::fs::File::create(&tmp_path).wrap_err_with(|| {
-                format!("Failed to create temporary config file {}", tmp_path.display())
+                format!(
+                    "Failed to create temporary config file {}",
+                    tmp_path.display()
+                )
             })?;
             file.write_all(serialized.as_bytes())?;
             file.write_all(b"\n")?;
@@ -407,14 +414,22 @@ mod tests {
             HeaderValue::from_static("cf_clearance=ignored_val; Path=/"),
         );
 
-        assert!(harvest_set_cookie_headers(&headers, &mut secrets, &mut config));
+        assert!(harvest_set_cookie_headers(
+            &headers,
+            &mut secrets,
+            &mut config
+        ));
         assert_eq!(secrets.csrftoken, "new_csrf");
         assert_eq!(secrets.leetcode_session, "new_sess");
         assert!(config.expires_at.is_some());
         assert!(config.last_verified_at.is_some());
 
         // Same values again -> returns false
-        assert!(!harvest_set_cookie_headers(&headers, &mut secrets, &mut config));
+        assert!(!harvest_set_cookie_headers(
+            &headers,
+            &mut secrets,
+            &mut config
+        ));
 
         // Empty logout headers -> ignored
         let mut logout_headers = HeaderMap::new();
@@ -422,10 +437,7 @@ mod tests {
             SET_COOKIE,
             HeaderValue::from_static("LEETCODE_SESSION=\"\"; Path=/; Max-Age=0"),
         );
-        logout_headers.append(
-            SET_COOKIE,
-            HeaderValue::from_static("csrftoken=; Path=/"),
-        );
+        logout_headers.append(SET_COOKIE, HeaderValue::from_static("csrftoken=; Path=/"));
         assert!(!harvest_set_cookie_headers(
             &logout_headers,
             &mut secrets,

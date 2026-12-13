@@ -143,7 +143,12 @@ impl std::fmt::Display for SubmitCorrect {
             f,
             "\n{seperator}\n{}\n{seperator}\n{status:10}: {}\n{lang:10}: {}\n{rt:10}: {:6}\t( beats {:.2}% )\n{mem:10}: {:6}\t( beats {:.2}% )\n",
             "Submission Correct!".green().bold(),
-            self.status_msg, self.lang, self.status_runtime.cyan(),self.runtime_percentile, self.status_memory.cyan(), self.memory_percentile,
+            self.status_msg,
+            self.lang,
+            self.status_runtime.cyan(),
+            self.runtime_percentile,
+            self.status_memory.cyan(),
+            self.memory_percentile,
             status = "Status",
             lang = "Language",
             rt = "Runtime",
@@ -160,9 +165,9 @@ impl std::fmt::Display for SubmitLimitExceeded {
             "\n{seperator}\n{}\n{seperator}\nStatus : {}\nTestcase {}/{} failed\n\nResult interpretation :\n{}\n",
             self.status_msg.red().bold(),
             self.status_msg,
-             format!("{}",self.total_correct).green(),
-              format!("{}",self.total_testcases).green(), 
-              self.compare_result
+            format!("{}", self.total_correct).green(),
+            format!("{}", self.total_testcases).green(),
+            self.compare_result
         )
     }
 }
@@ -173,10 +178,10 @@ impl std::fmt::Display for SubmitWrong {
         write!(
             f,
             "{}\n{seperator}\nStatus : {}\nTestcase {}/{} failed\n\nTestcase failed :\n{}\n\nExpected Output :\n{}\nYour Output :\n{}\n",
-            self.status_msg .red().bold(),
+            self.status_msg.red().bold(),
             self.status_msg,
-            format!("{}",self.total_correct).green(),
-            format!("{}",self.total_testcases).green(),
+            format!("{}", self.total_correct).green(),
+            format!("{}", self.total_testcases).green(),
             self.last_testcase.cyan(),
             self.expected_output.cyan(),
             self.code_output.cyan(),

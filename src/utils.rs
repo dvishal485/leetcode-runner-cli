@@ -1,11 +1,11 @@
 use std::path::Path;
 
+use crate::GIT_README;
 use crate::file_parser::codefile::CodeFile;
 use crate::handlers::leetcode::{Authorized, LeetCode};
 use crate::handlers::utils::{ExecutionResult, SubmissionResult};
-use crate::GIT_README;
 
-use color_eyre::eyre::{bail, Result};
+use color_eyre::eyre::{Result, bail};
 
 /// The first element of the return tuple indicates whether the answer is correct.
 pub(crate) fn execute_testcases<P: AsRef<Path>, Q: AsRef<Path>>(
@@ -81,12 +81,13 @@ pub(crate) fn pack(lc: &LeetCode<Authorized>, file: Option<std::path::PathBuf>) 
         .create_new(true)
         .write(true)
         .open(format!("{}/{}", &code_file.question_title, GIT_README))
-    { Ok(mut readme_file) => {
-        println!(
-            "You can write your notes about question in {}/README.md",
-            &code_file.question_title
-        );
-        std::io::Write::write_all(
+    {
+        Ok(mut readme_file) => {
+            println!(
+                "You can write your notes about question in {}/README.md",
+                &code_file.question_title
+            );
+            std::io::Write::write_all(
             &mut readme_file,
             format!(
                 "# {title}\n[Link to Problem](https://leetcode.com/problems/{title}/description)\n\n",
@@ -94,10 +95,12 @@ pub(crate) fn pack(lc: &LeetCode<Authorized>, file: Option<std::path::PathBuf>) 
             )
             .as_bytes(),
         )?;
-        std::io::Write::write_all(&mut readme_file, question.content.as_bytes())?;
-    } _ => {
-        println!("{} already exists, skipping creation.", GIT_README);
-    }};
+            std::io::Write::write_all(&mut readme_file, question.content.as_bytes())?;
+        }
+        _ => {
+            println!("{} already exists, skipping creation.", GIT_README);
+        }
+    };
 
     let mut root_readme_file = std::fs::OpenOptions::new()
         .create(true)

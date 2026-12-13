@@ -3,8 +3,8 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use color_eyre::eyre::{self, Context, Result, bail};
 use directories::ProjectDirs;
-use color_eyre::eyre::{self, bail, Context, Result};
 use reqwest::header::{CONTENT_TYPE, ORIGIN, REFERER, USER_AGENT};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -402,8 +402,12 @@ where
                 r_err,
                 gql_err
             ),
-            None => Err(gql_err)
-                .wrap_err_with(|| format!("Failed to resolve LeetCode question #{} via GraphQL", number)),
+            None => Err(gql_err).wrap_err_with(|| {
+                format!(
+                    "Failed to resolve LeetCode question #{} via GraphQL",
+                    number
+                )
+            }),
         },
     }
 }
@@ -667,9 +671,10 @@ mod tests {
             |_| Ok(None),
         )
         .unwrap_err();
-        assert!(err
-            .to_string()
-            .contains("LeetCode question #999999 not found"));
+        assert!(
+            err.to_string()
+                .contains("LeetCode question #999999 not found")
+        );
 
         // 5. REST fails on cold/expired cache -> GraphQL succeeds and writes cache with updated_at = 0.
         let cold_path = root.join("cold_problem_index.json");

@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 use std::process::Command;
 
+use color_eyre::eyre::{self, Context, Result, bail};
 use directories::BaseDirs;
-use color_eyre::eyre::{self, bail, Context, Result};
 
 use super::storage::{AuthConfig, CredentialStore};
 

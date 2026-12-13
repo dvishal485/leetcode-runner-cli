@@ -5,11 +5,11 @@ pub mod storage;
 
 use std::io::IsTerminal;
 
-use color_eyre::eyre::{bail, Result};
+use color_eyre::eyre::{Result, bail};
 
 use cdp::{interactive_login_and_save, verify_session_with_graphql};
-use refresh::{refresh_session_silent, RefreshOutcome};
-use storage::{now_unix_secs, AuthConfig, CredentialStore, SessionSecrets};
+use refresh::{RefreshOutcome, refresh_session_silent};
+use storage::{AuthConfig, CredentialStore, SessionSecrets, now_unix_secs};
 
 /// Ensures a stored session exists, prompting interactive login if missing and a terminal is attached.
 pub fn ensure_session_loaded(store: &CredentialStore) -> Result<(SessionSecrets, AuthConfig)> {
@@ -42,7 +42,9 @@ pub fn recover_expired_session(store: &CredentialStore) -> Result<(SessionSecret
     }
 
     if !std::io::stdout().is_terminal() {
-        bail!("LeetCode session expired. Run `leetcode-runner-cli auth` in an interactive terminal.");
+        bail!(
+            "LeetCode session expired. Run `leetcode-runner-cli auth` in an interactive terminal."
+        );
     }
 
     println!("Session expired. Opening browser to sign in...");
@@ -77,7 +79,9 @@ pub fn verify_or_login(store: &CredentialStore) -> Result<(SessionSecrets, AuthC
     }
 
     if !std::io::stdout().is_terminal() {
-        bail!("Session missing or expired. Run `leetcode-runner-cli auth` in an interactive terminal.");
+        bail!(
+            "Session missing or expired. Run `leetcode-runner-cli auth` in an interactive terminal."
+        );
     }
 
     let had_existing = store.load_secrets()?.is_some();

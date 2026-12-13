@@ -1,6 +1,6 @@
 use crate::handlers::leetcode::*;
 
-use color_eyre::eyre::{bail, Context, Result};
+use color_eyre::eyre::{Context, Result, bail};
 use color_eyre::owo_colors::OwoColorize;
 
 const GRAPHQL_URL: &str = "https://leetcode.com/graphql";
@@ -64,8 +64,9 @@ impl LeetCode<Authorized> {
                 .send_request(|client| client.get("https://leetcode.com/api/problems/all/"))
                 .wrap_err("Failed to fetch metadata from LeetCode")?;
 
-            data.json::<UserMetadata>()
-                .wrap_err("Failed to parse metadata, Try running `leetcode-runner-cli auth --login`")
+            data.json::<UserMetadata>().wrap_err(
+                "Failed to parse metadata, Try running `leetcode-runner-cli auth --login`",
+            )
         };
 
         match fetch() {

@@ -1,16 +1,18 @@
 use crate::args::{AuthArgs, Cli, Commands};
 use crate::auth::cdp::{find_chromium_binary, interactive_login_and_save};
-use crate::auth::refresh::{maybe_spawn_background_refresh, refresh_session_silent, RefreshOutcome};
+use crate::auth::refresh::{
+    RefreshOutcome, maybe_spawn_background_refresh, refresh_session_silent,
+};
 use crate::auth::scheduler::{disable_auto_refresh, enable_auto_refresh, scheduler_status_summary};
-use crate::auth::storage::{format_unix_utc, CredentialStore};
+use crate::auth::storage::{CredentialStore, format_unix_utc};
 use crate::auth::verify_or_login;
 use crate::file_parser::codefile::CodeFile;
 use crate::question_resolver::resolve_question_to_slug;
 use crate::utils::{execute_testcases, pack, submit};
 
 use clap::{CommandFactory, Parser};
-use clap_complete::aot::{generate, Shell};
-use color_eyre::eyre::{self, bail, Result};
+use clap_complete::aot::{Shell, generate};
+use color_eyre::eyre::{self, Result, bail};
 use color_eyre::owo_colors::OwoColorize;
 use handlers::leetcode::LeetCode;
 
@@ -183,7 +185,9 @@ fn handle_auth(store: CredentialStore, args: AuthArgs) -> Result<()> {
                 return Ok(());
             }
             RefreshOutcome::NoSession | RefreshOutcome::SessionExpired => {
-                bail!("Session missing or expired. Run `leetcode-runner-cli auth --login` in an interactive terminal.");
+                bail!(
+                    "Session missing or expired. Run `leetcode-runner-cli auth --login` in an interactive terminal."
+                );
             }
         }
     }
@@ -195,10 +199,7 @@ fn handle_auth(store: CredentialStore, args: AuthArgs) -> Result<()> {
             Ok(None) => "empty (signed out)".yellow().to_string(),
             Err(err) => format!("error ({})", err).red().to_string(),
         };
-        let username = config
-            .username
-            .as_deref()
-            .unwrap_or("<not signed in>");
+        let username = config.username.as_deref().unwrap_or("<not signed in>");
         let expires = config
             .expires_at
             .map(format_unix_utc)
@@ -218,7 +219,11 @@ fn handle_auth(store: CredentialStore, args: AuthArgs) -> Result<()> {
         println!("{:18}: {}", "Cookie Expires", expires);
         println!("{:18}: {}", "Last Verified", verified);
         println!("{:18}: {}", "Browser", browser);
-        println!("{:18}: {}", "Auto-Refresh", scheduler_status_summary(&config));
+        println!(
+            "{:18}: {}",
+            "Auto-Refresh",
+            scheduler_status_summary(&config)
+        );
         println!("{:18}: {}", "Config File", store.config_path().display());
         return Ok(());
     }

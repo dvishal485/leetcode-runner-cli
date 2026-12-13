@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 use color_eyre::eyre::{Context, Result};
 
 use super::cdp::{capture_session_via_cdp, find_chromium_binary, verify_session_with_graphql};
-use super::storage::{now_unix_secs, AuthConfig, CredentialStore};
+use super::storage::{AuthConfig, CredentialStore, now_unix_secs};
 
 const LOCK_STALE_AGE: Duration = Duration::from_secs(120);
 const VERIFY_STALE_SECS: i64 = 24 * 3600;
