@@ -1,6 +1,6 @@
 [package]
 name = "leetcode-runner-cli"
-version = "0.5.1"
+version = "0.6.0"
 edition = "2021"
 authors = ["Vishal Das"]
 description = "A tool to execute and submit leetcode problems from the command line"
@@ -12,20 +12,20 @@ keywords = ["leetcode", "leetcode-cli", "leetcode-questions"]
 categories = ["command-line-utilities"]
 
 [dependencies]
-clap = { version = "4.6.10", features = ["derive", "color"] }
-clap_complete = "4.6.12"
+clap = { version = "4.6.10", default-features = false, features = ["std", "derive", "color", "help", "usage", "error-context"] }
+clap_complete = { version = "4.6.12", default-features = false }
 color-eyre = { version = "0.6.5", default-features = false, features = ["track-caller"] }
-cookie = "0.18.4"
-directories = "6"
-futures-util = "0.3.34"
-keyring = "4.2.0"
-open = "5.4.5"
-reqwest = { version = "0.13.5", features = ["blocking", "json"] }
-serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1.0.157"
-tokio = { version = "1.54.2", features = ["rt", "time", "net", "signal", "macros"] }
-tokio-tungstenite = "0.30.0"
-which = "8.0.7"
+cookie = { version = "0.18.4", default-features = false }
+directories = { version = "6", default-features = false }
+futures-util = { version = "0.3.34", default-features = false, features = ["sink"] }
+keyring = { version = "4.2.0", default-features = false, features = ["v1"] }
+open = { version = "5.4.5", default-features = false }
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "rustls"] }
+serde = { version = "1.0.230", default-features = false, features = ["std", "derive"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
+tokio = { version = "1.54.2", default-features = false, features = ["rt", "time", "net", "signal", "macros"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect"] }
+which = { version = "8.0.7", default-features = false, features = ["real-sys"] }
 
 [profile.release]
 opt-level = "z"
