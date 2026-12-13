@@ -1,7 +1,7 @@
 [package]
 name = "leetcode-runner-cli"
-version = "0.6.0"
-edition = "2021"
+version = "0.6.1"
+edition = "2024"
 authors = ["Vishal Das"]
 description = "A tool to execute and submit leetcode problems from the command line"
 readme = "README.md"

@@ -77,11 +77,11 @@ pub(crate) fn pack(lc: &LeetCode<Authorized>, file: Option<std::path::PathBuf>) 
     )?;
 
     // dont create readme if it exists
-    if let Ok(mut readme_file) = std::fs::OpenOptions::new()
+    match std::fs::OpenOptions::new()
         .create_new(true)
         .write(true)
         .open(format!("{}/{}", &code_file.question_title, GIT_README))
-    {
+    { Ok(mut readme_file) => {
         println!(
             "You can write your notes about question in {}/README.md",
             &code_file.question_title
@@ -95,9 +95,9 @@ pub(crate) fn pack(lc: &LeetCode<Authorized>, file: Option<std::path::PathBuf>) 
             .as_bytes(),
         )?;
         std::io::Write::write_all(&mut readme_file, question.content.as_bytes())?;
-    } else {
+    } _ => {
         println!("{} already exists, skipping creation.", GIT_README);
-    };
+    }};
 
     let mut root_readme_file = std::fs::OpenOptions::new()
         .create(true)
