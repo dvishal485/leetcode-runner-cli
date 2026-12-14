@@ -173,28 +173,30 @@ impl fmt::Display for Success {
             .code_answer
             .len()
             .min(usize::from(self.total_testcases));
+        let error = self
+            .runtime_error
+            .as_deref()
+            .filter(|error| !error.is_empty());
+        let full_error = self
+            .full_runtime_error
+            .as_deref()
+            .filter(|error| !error.is_empty());
+        let runtime_error = match (error, full_error) {
+            (Some(error), Some(full_error)) => Some(format!(
+                "Runtime Error:\nError Message:\n{error}\n\nFull error message:\n{full_error}"
+            )),
+            (Some(error), None) => Some(format!("Runtime Error:\n{error}")),
+            (None, Some(full_error)) => Some(format!("Runtime Error:\n{full_error}")),
+            (None, None) => None,
+        };
         let mut part2 = Vec::with_capacity(testcase_count);
         for i in 0..testcase_count {
             let is_correct = self.compare_result.chars().nth(i).unwrap_or('0') == '1';
-            let runtime_error = if !is_correct && i + 1 == testcase_count {
-                let error = self
-                    .runtime_error
+            let testcase_error = if !is_correct && i + 1 == testcase_count {
+                runtime_error
                     .as_deref()
-                    .filter(|error| !error.is_empty());
-                let full_error = self
-                    .full_runtime_error
-                    .as_deref()
-                    .filter(|error| !error.is_empty());
-                match (error, full_error) {
-                    (Some(error), Some(full_error)) => format!(
-                        "\nRuntime Error:\nError Message:\n{error}\n\nFull error message:\n{full_error}\n"
-                    ),
-                    (Some(error), None) => format!("\nRuntime Error:\n{error}\n"),
-                    (None, Some(full_error)) => {
-                        format!("\nRuntime Error:\n{full_error}\n")
-                    }
-                    (None, None) => String::new(),
-                }
+                    .map(|error| format!("\n{error}\n"))
+                    .unwrap_or_default()
             } else {
                 String::new()
             };
@@ -218,9 +220,18 @@ impl fmt::Display for Success {
                     String::new()
                 },
                 "Expected",
-                runtime_error,
+                testcase_error,
                 sep = seperator.yellow()
             ));
+        }
+        if testcase_count == 0 {
+            if let Some(runtime_error) = &runtime_error {
+                part2.push(format!(
+                    "{sep}\nTestcase {} failed during execution!\n{sep}\n{runtime_error}\n",
+                    usize::from(self.total_correct) + 1,
+                    sep = seperator.yellow()
+                ));
+            }
         }
 
         let may_tle = {
@@ -376,6 +387,24 @@ mod tests {
         assert!(output.contains(
             "Line 8: Char 58: runtime error: member access within null pointer of type 'ListNode' (solution.cpp)"
         ));
+        assert!(output.contains("SUMMARY: UndefinedBehaviorSanitizer"));
+
+        let mut result = result;
+        result.code_answer.clear();
+        result.total_correct = 0;
+        result.compare_result.clear();
+        result.runtime_error = Some(
+            "Line 5: Char 29: runtime error: constructor call on address 0x502000000150 with insufficient space for an object of type 'ListNode' (solution.cpp)"
+                .to_string(),
+        );
+        result.full_runtime_error = Some(
+            "Line 5: Char 29: runtime error: constructor call on address 0x502000000150 with insufficient space for an object of type 'ListNode' (solution.cpp)\n0x502000000150: note: pointer points here\n 00 00 00 00  be be be be be be be be  be be be be be be be be  00 00 00 00 00 00 00 00  00 00 00 00\n              ^\nSUMMARY: UndefinedBehaviorSanitizer: undefined-behavior prog_joined.cpp:14:29"
+                .to_string(),
+        );
+
+        let output = result.to_string();
+        assert!(output.contains("Testcase 1 failed during execution!"));
+        assert!(output.contains("note: pointer points here"));
         assert!(output.contains("SUMMARY: UndefinedBehaviorSanitizer"));
     }
 }
