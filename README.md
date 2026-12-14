@@ -154,6 +154,7 @@ leetcode-runner-cli auth
 
 # Fetch a question and generate boilerplate code
 leetcode-runner-cli question koko-eating-bananas
+leetcode-runner-cli question 987 # https://leetcode.com/problems/vertical-order-traversal-of-a-binary-tree/
 
 # Run the example testcases
 leetcode-runner-cli run --file main.rs
@@ -212,13 +213,13 @@ leetcode-runner-cli [COMMAND] [OPTIONS]
 
 | Command | Alias | Description | Options |
 | :------ | :---- | :---------- | :------ |
-| `auth` | `-a` | Authenticate and manage the stored session | `--login`, `--status`, `--refresh`, `--logout`, `--browser`, `--enable-auto-refresh`, `--disable-auto-refresh` |
-| `daily-challenge` | `-d` | Fetch today's daily challenge | `--no-code-save` |
-| `question` | `-q` | Fetch a question by number, title slug, or LeetCode URL | `[QUESTION]`, `--no-code-save` |
-| `run` | `-r` | Execute code with default or custom testcases | `--file`, `--testcase-file` |
-| `submit` | `-s` | Run testcases, then submit if all pass | `--file`, `--testcase-file` |
-| `fast-submit` | `-fs` | Submit without a testcase run | `--file` |
-| `pack` | `-p` | Pack the solution and question description | `--file` |
+| `auth` | `a` | Authenticate and manage the stored session | `--login`, `--status`, `--refresh`, `--logout`, `--browser`, `--enable-auto-refresh`, `--disable-auto-refresh` |
+| `daily-challenge` | `d` | Fetch today's daily challenge | `--no-code-save` |
+| `question` | `q` | Fetch a question by number, title slug, or LeetCode URL | `[QUESTION]`, `--no-code-save` |
+| `run` | `r` | Execute code with default or custom testcases | `--file`, `--testcase-file` |
+| `submit` | `s` | Run testcases, then submit if all pass | `--file`, `--testcase-file` |
+| `fast-submit` | `fs` | Submit without a testcase run | `--file` |
+| `pack` | `p` | Pack the solution and question description | `--file` |
 | `completions` | — | Generate shell completion scripts | `[SHELL]` (`bash`, `elvish`, `fish`, `powershell`, `zsh`) |
 
 ## Solution files
@@ -309,7 +310,7 @@ leetcode-runner-cli submit --testcase-file testcase.txt
 
 ```bash
 # By question number
-leetcode-runner-cli -q 875
+leetcode-runner-cli q 875
 leetcode-runner-cli question "#875"
 
 # By title slug

@@ -55,10 +55,10 @@ pub struct AuthArgs {
 #[derive(Subcommand)]
 pub enum Commands {
     /// Authenticate with LeetCode
-    #[command(visible_alias = "-a")]
+    #[command(visible_alias = "a")]
     Auth(AuthArgs),
     /// Executes code with testcases
-    #[command(visible_alias = "-r")]
+    #[command(visible_alias = "r")]
     Run {
         #[arg(short, long, value_hint = ValueHint::FilePath)]
         /// File to execute
@@ -68,14 +68,14 @@ pub enum Commands {
         testcase_file: Option<PathBuf>,
     },
     /// Submits code to LeetCode
-    #[command(visible_alias = "-fs")]
+    #[command(visible_alias = "fs")]
     FastSubmit {
         #[arg(short, long, value_hint = ValueHint::FilePath)]
         /// File to submit
         file: Option<PathBuf>,
     },
     /// Runs testcases and submits code to LeetCode
-    #[command(visible_alias = "-s")]
+    #[command(visible_alias = "s")]
     Submit {
         #[arg(short, long, value_hint = ValueHint::FilePath)]
         /// File to submit
@@ -85,7 +85,7 @@ pub enum Commands {
         testcase_file: Option<PathBuf>,
     },
     /// Save a question as HTML
-    #[command(visible_alias = "-q")]
+    #[command(visible_alias = "q")]
     Question {
         /// Question number, title slug, or URL (e.g., 875, #875, koko-eating-bananas, or https://leetcode.com/problems/koko-eating-bananas/)
         #[arg(value_name = "QUESTION", value_hint = ValueHint::Other)]
@@ -95,14 +95,14 @@ pub enum Commands {
         no_code_save: bool,
     },
     /// Save today's daily challenge as HTML
-    #[command(visible_alias = "-d")]
+    #[command(visible_alias = "d")]
     DailyChallenge {
         /// Flag to not save the boilerplate code
         #[arg(short, long)]
         no_code_save: bool,
     },
     /// Packs the solution with the question into a directory
-    #[command(visible_alias = "-p")]
+    #[command(visible_alias = "p")]
     Pack {
         #[arg(short, long, value_hint = ValueHint::FilePath)]
         /// File to pack
@@ -122,7 +122,7 @@ mod tests {
 
     #[test]
     fn auth_cli_flags_and_alias_parse() {
-        let cli = Cli::try_parse_from(["leetcode-runner-cli", "-a"]).unwrap();
+        let cli = Cli::try_parse_from(["leetcode-runner-cli", "a"]).unwrap();
         assert!(matches!(cli.command, Some(Commands::Auth(_))));
 
         let cli = Cli::try_parse_from(["leetcode-runner-cli", "auth", "--login"]).unwrap();
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn question_cli_flags_and_alias_parse() {
-        let cli = Cli::try_parse_from(["leetcode-runner-cli", "-q", "875"]).unwrap();
+        let cli = Cli::try_parse_from(["leetcode-runner-cli", "q", "875"]).unwrap();
         match cli.command {
             Some(Commands::Question {
                 question_name,
@@ -204,7 +204,7 @@ mod tests {
         }
 
         let cli =
-            Cli::try_parse_from(["leetcode-runner-cli", "-q", "#875", "--no-code-save"]).unwrap();
+            Cli::try_parse_from(["leetcode-runner-cli", "q", "#875", "--no-code-save"]).unwrap();
         match cli.command {
             Some(Commands::Question {
                 question_name,
@@ -227,6 +227,24 @@ mod tests {
             }
             _ => panic!("expected Question"),
         }
+    }
+
+    #[test]
+    fn remaining_subcommand_aliases_parse() {
+        let cli = Cli::try_parse_from(["leetcode-runner-cli", "r"]).unwrap();
+        assert!(matches!(cli.command, Some(Commands::Run { .. })));
+
+        let cli = Cli::try_parse_from(["leetcode-runner-cli", "fs"]).unwrap();
+        assert!(matches!(cli.command, Some(Commands::FastSubmit { .. })));
+
+        let cli = Cli::try_parse_from(["leetcode-runner-cli", "s"]).unwrap();
+        assert!(matches!(cli.command, Some(Commands::Submit { .. })));
+
+        let cli = Cli::try_parse_from(["leetcode-runner-cli", "d"]).unwrap();
+        assert!(matches!(cli.command, Some(Commands::DailyChallenge { .. })));
+
+        let cli = Cli::try_parse_from(["leetcode-runner-cli", "p"]).unwrap();
+        assert!(matches!(cli.command, Some(Commands::Pack { .. })));
     }
 
     #[test]

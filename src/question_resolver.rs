@@ -31,7 +31,7 @@ pub struct ProblemIndexCache {
     pub problems: HashMap<u32, String>,
 }
 
-/// Parses a raw `-q` / `question` CLI argument into either a LeetCode frontend question
+/// Parses a raw `q` / `question` CLI argument into either a LeetCode frontend question
 /// number or a normalized problem title slug.
 pub fn parse_question_input(raw: &str) -> Result<QuestionInput> {
     let trimmed = raw.trim();

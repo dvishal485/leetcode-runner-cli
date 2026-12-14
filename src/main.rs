@@ -240,7 +240,7 @@ fn handle_auth(store: CredentialStore, args: AuthArgs) -> Result<()> {
         return Ok(());
     }
 
-    // Default `auth` / `-a`: verify current session or open interactive popup login
+    // Default `auth` / `a`: verify current session or open interactive popup login
     let (secrets, config) = verify_or_login(&store)?;
     let lc = LeetCode::new().authenticate_with_session(store, secrets, config)?;
     let metadata = lc.get_metadata()?;
