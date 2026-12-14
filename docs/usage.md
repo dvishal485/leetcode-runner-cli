@@ -93,7 +93,13 @@ leetcode-runner-cli pack --file main.rs
 ```
 
 The directory is named after the problem title slug and includes `main.<extension>` and
-`README.md`.
+`README.md`. By default, `main.<extension>` is a copy of the complete source file,
+including any content outside the marked solution. Use `--code-only` to save only the
+extracted LeetCode solution:
+
+```bash
+leetcode-runner-cli pack --file main.rs --code-only
+```
 
 ## Shell completions
 

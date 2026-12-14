@@ -107,6 +107,9 @@ pub enum Commands {
         #[arg(short, long, value_hint = ValueHint::FilePath)]
         /// File to pack
         file: Option<PathBuf>,
+        /// Pack only the extracted LeetCode code, excluding the rest of the source file
+        #[arg(long)]
+        code_only: bool,
     },
     /// Generate shell completions
     Completions {
@@ -244,7 +247,22 @@ mod tests {
         assert!(matches!(cli.command, Some(Commands::DailyChallenge { .. })));
 
         let cli = Cli::try_parse_from(["leetcode-runner-cli", "p"]).unwrap();
-        assert!(matches!(cli.command, Some(Commands::Pack { .. })));
+        assert!(matches!(
+            cli.command,
+            Some(Commands::Pack {
+                file: None,
+                code_only: false
+            })
+        ));
+
+        let cli = Cli::try_parse_from(["leetcode-runner-cli", "pack", "--code-only"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Commands::Pack {
+                file: None,
+                code_only: true
+            })
+        ));
     }
 
     #[test]

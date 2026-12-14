@@ -337,8 +337,14 @@ leetcode-runner-cli pack --file src/main.rs
 ```
 
 Packing creates a directory named after the problem slug. It contains a solution
-file named `main.<extension>` and a `README.md` containing the problem description.
-The directory containing the solution is also updated with links in `README.md`.
+file named `main.<extension>` (a copy of the complete source file by default) and a
+`README.md` containing the problem description. The directory containing the solution
+is also updated with links in `README.md`. To save only the extracted LeetCode code
+instead, pass `--code-only`:
+
+```bash
+leetcode-runner-cli pack --file src/main.rs --code-only
+```
 
 ## Supported languages
 

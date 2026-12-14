@@ -54,7 +54,11 @@ pub(crate) fn submit(lc: &LeetCode<Authorized>, code_file: CodeFile) -> Result<(
     Ok(())
 }
 
-pub(crate) fn pack(lc: &LeetCode<Authorized>, file: Option<std::path::PathBuf>) -> Result<()> {
+pub(crate) fn pack(
+    lc: &LeetCode<Authorized>,
+    file: Option<std::path::PathBuf>,
+    code_only: bool,
+) -> Result<()> {
     let code_file = if let Some(path) = file {
         CodeFile::from_file(&path)?
     } else {
@@ -67,14 +71,17 @@ pub(crate) fn pack(lc: &LeetCode<Authorized>, file: Option<std::path::PathBuf>) 
     // create a file with the code
     std::fs::create_dir_all(&code_file.question_title)?;
 
-    std::fs::write(
-        format!(
-            "{}/main.{}",
-            code_file.question_title,
-            code_file.language.extension()
-        ),
-        code_file.code,
-    )?;
+    let output_path = Path::new(&code_file.question_title)
+        .join(format!("main.{}", code_file.language.extension()));
+    if code_only {
+        std::fs::write(&output_path, code_file.code)?;
+    } else {
+        let source_path = code_file.path.canonicalize()?;
+        let output_is_source = output_path.exists() && output_path.canonicalize()? == source_path;
+        if !output_is_source {
+            std::fs::copy(source_path, output_path)?;
+        }
+    }
 
     // dont create readme if it exists
     match std::fs::OpenOptions::new()

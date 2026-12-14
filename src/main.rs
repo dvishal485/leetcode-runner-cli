@@ -115,7 +115,7 @@ fn main() -> Result<()> {
                 );
             }
         }
-        Commands::Pack { file } => pack(&lc, file)?,
+        Commands::Pack { file, code_only } => pack(&lc, file, code_only)?,
     };
 
     Ok(())
