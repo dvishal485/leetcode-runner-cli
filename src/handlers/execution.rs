@@ -165,8 +165,12 @@ impl fmt::Display for Success {
                 .to_string()
             }
         );
-        let mut part2 = Vec::with_capacity(self.code_answer.len());
-        for i in 0..self.code_answer.len() {
+        let testcase_count = self
+            .code_answer
+            .len()
+            .min(usize::from(self.total_testcases));
+        let mut part2 = Vec::with_capacity(testcase_count);
+        for i in 0..testcase_count {
             let is_correct = self.compare_result.chars().nth(i).unwrap_or('0') == '1';
             part2.push(format!(
                 "{sep}\n{1}\n{sep}\n{0:10}: {2:?}\n{5:10}: {3:?}\n\n{4}",
@@ -243,5 +247,49 @@ impl fmt::Display for Success {
 impl Success {
     pub fn is_correct(&self) -> bool {
         self.correct_answer
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Success;
+
+    #[test]
+    fn display_ignores_trailing_empty_response_entries() {
+        let result = Success {
+            status_code: 10,
+            lang: "rust".to_string(),
+            run_success: true,
+            status_runtime: "1 ms".to_string(),
+            memory: 0,
+            code_answer: vec!["1".to_string(), String::new()],
+            code_output: vec![],
+            std_output: vec![String::new(), String::new()],
+            elapsed_time: 1,
+            task_finish_time: 1,
+            expected_status_code: 10,
+            expected_lang: "rust".to_string(),
+            expected_run_success: true,
+            expected_status_runtime: "1 ms".to_string(),
+            expected_memory: 0,
+            expected_code_answer: vec!["1".to_string(), String::new()],
+            expected_code_output: vec![],
+            expected_std_output: vec![String::new(), String::new()],
+            expected_elapsed_time: 1,
+            expected_task_finish_time: 1,
+            correct_answer: true,
+            compare_result: "1".to_string(),
+            total_correct: 1,
+            total_testcases: 1,
+            status_memory: "1 MB".to_string(),
+            submission_id: String::new(),
+            status_msg: "Accepted".to_string(),
+            state: "SUCCESS".to_string(),
+        };
+
+        let output = result.to_string();
+
+        assert!(output.contains("Testcase 1 execution success"));
+        assert!(!output.contains("Testcase 2 execution failed"));
     }
 }
