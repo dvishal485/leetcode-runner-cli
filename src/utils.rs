@@ -31,11 +31,26 @@ pub(crate) fn execute_testcases<P: AsRef<Path>, Q: AsRef<Path>>(
             println!("{}", result);
             Ok((result.is_correct(), code_file))
         }
-        ExecutionResult::LimitExceeded(limit_exceeded) => bail!(limit_exceeded),
-        ExecutionResult::CompileError(compile_error) => bail!(compile_error),
-        ExecutionResult::RuntimeError(runtime_error) => bail!(runtime_error),
-        ExecutionResult::PendingResult(pending) => bail!(pending.state),
-        ExecutionResult::WrongTestcase(wrong_testcase) => bail!(wrong_testcase),
+        ExecutionResult::LimitExceeded(limit_exceeded) => {
+            println!("{limit_exceeded}");
+            Ok((false, code_file))
+        }
+        ExecutionResult::CompileError(compile_error) => {
+            println!("{compile_error}");
+            Ok((false, code_file))
+        }
+        ExecutionResult::RuntimeError(runtime_error) => {
+            println!("{runtime_error}");
+            Ok((false, code_file))
+        }
+        ExecutionResult::PendingResult(pending) => {
+            println!("{pending}");
+            Ok((false, code_file))
+        }
+        ExecutionResult::WrongTestcase(wrong_testcase) => {
+            println!("{wrong_testcase}");
+            Ok((false, code_file))
+        }
         ExecutionResult::Unknown(_) => bail!("Unknown error occured"),
     }
 }
@@ -43,11 +58,11 @@ pub(crate) fn execute_testcases<P: AsRef<Path>, Q: AsRef<Path>>(
 pub(crate) fn submit(lc: &LeetCode<Authorized>, code_file: CodeFile) -> Result<()> {
     match lc.submit(&code_file)? {
         SubmissionResult::Success(success) => println!("{}", success),
-        SubmissionResult::LimitExceeded(wrong) => bail!(wrong),
-        SubmissionResult::PendingResult(state) => bail!(state.state),
-        SubmissionResult::CompileError(compile_err) => bail!(compile_err),
-        SubmissionResult::RuntimeError(runtime_error) => bail!(runtime_error),
-        SubmissionResult::Wrong(wrong) => bail!(wrong),
+        SubmissionResult::LimitExceeded(wrong) => println!("{wrong}"),
+        SubmissionResult::PendingResult(state) => println!("{state}"),
+        SubmissionResult::CompileError(compile_err) => println!("{compile_err}"),
+        SubmissionResult::RuntimeError(runtime_error) => println!("{runtime_error}"),
+        SubmissionResult::Wrong(wrong) => println!("{wrong}"),
         SubmissionResult::Unknown(_) => bail!("Unknown error occured"),
     };
 

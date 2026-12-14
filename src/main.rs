@@ -109,9 +109,9 @@ fn main() -> Result<()> {
             if is_correct {
                 submit(&lc, code_file)?;
             } else {
-                bail!(
+                println!(
                     "{}",
-                    "Aborting submission due to failed testcase(s)".red().bold()
+                    "Submission skipped because one or more testcases failed.".red().bold()
                 );
             }
         }
