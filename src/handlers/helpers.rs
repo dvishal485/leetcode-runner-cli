@@ -92,15 +92,19 @@ impl BoilerPlateCode {
     pub(crate) fn save_code<P: AsRef<Path>>(&self, file_path: P, title_slug: &str) -> Result<()> {
         let language = Language::from_str(&self.langSlug)?;
         let mut file = std::fs::File::create(file_path)?;
-        let comment = format!(
-            " {} #LCEND https://leetcode.com/problems/{}/",
+        let start_comment = format!(" {} #LCSTART\n", language.inline_comment_start());
+        let end_comment = format!(
+            " {} #LCEND https://leetcode.com/problems/{}/\n\n",
             language.inline_comment_start(),
             title_slug.to_lowercase().trim().replace(" ", "-")
         );
 
-        // write code into file along with the comment
+        std::io::Write::write_all(&mut file, start_comment.as_bytes())?;
         std::io::Write::write_all(&mut file, self.code.as_bytes())?;
-        std::io::Write::write_all(&mut file, comment.as_bytes())?;
+        if !self.code.ends_with('\n') {
+            std::io::Write::write_all(&mut file, b"\n")?;
+        }
+        std::io::Write::write_all(&mut file, end_comment.as_bytes())?;
 
         Ok(())
     }
@@ -110,6 +114,32 @@ impl BoilerPlateCode {
     pub(crate) fn extension(&self) -> Result<String> {
         let language = Language::from_str(&self.langSlug)?;
         Ok(language.extension().to_owned())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BoilerPlateCode;
+
+    #[test]
+    fn save_code_places_markers_on_separate_lines() {
+        let path = std::env::temp_dir().join(format!(
+            "leetcode-runner-cli-{}-marker-test.py",
+            std::process::id()
+        ));
+        let boilerplate = BoilerPlateCode {
+            code: "print('hello')".to_string(),
+            langSlug: "python3".to_string(),
+        };
+
+        boilerplate.save_code(&path, "two sum").unwrap();
+        let code = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+
+        assert_eq!(
+            code,
+            " # #LCSTART\nprint('hello')\n # #LCEND https://leetcode.com/problems/two-sum/\n\n"
+        );
     }
 }
 
