@@ -113,6 +113,14 @@ leetcode-runner-cli completions powershell
 leetcode-runner-cli completions elvish
 ```
 
+The generated scripts include visible command aliases and both short and long option
+forms. To enable Bash completions in the current shell:
+
+```bash
+leetcode-runner-cli completions bash > leetcode-runner-cli.bash
+source leetcode-runner-cli.bash
+```
+
 ## Command reference
 
 ```bash
@@ -125,3 +133,8 @@ leetcode-runner-cli daily-challenge --help
 leetcode-runner-cli pack --help
 leetcode-runner-cli completions --help
 ```
+
+Short options: `-f` selects a source file, `-t` selects a testcase file, `-n` skips
+boilerplate generation, and `-c` packs only the extracted code. Authentication options
+use `-l` (login), `-r` (refresh), `-s` (status), `-o` (logout), `-b PATH` (browser),
+`-e` (enable auto-refresh), and `-d` (disable auto-refresh).

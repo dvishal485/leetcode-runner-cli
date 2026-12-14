@@ -3,6 +3,18 @@
 LeetCode Runner CLI uses a Chromium-based browser for interactive sign-in and stores
 session cookies in the operating system keyring.
 
+Authentication options support these short forms:
+
+| Short | Long | Purpose |
+| :---- | :--- | :------ |
+| `-l` | `--login` | Start a fresh interactive login |
+| `-r` | `--refresh` | Refresh the stored session silently |
+| `-s` | `--status` | Show authentication and scheduler status |
+| `-o` | `--logout` | Clear stored credentials and browser data |
+| `-b PATH` | `--browser PATH` | Set the Chromium-based browser executable |
+| `-e` | `--enable-auto-refresh` | Enable periodic session refresh |
+| `-d` | `--disable-auto-refresh` | Disable periodic session refresh |
+
 ## Sign in
 
 ```bash

@@ -189,13 +189,13 @@ Non-sensitive configuration is stored as `config.json`:
 Authentication commands:
 
 ```bash
-leetcode-runner-cli auth --login                  # Force a fresh browser login
-leetcode-runner-cli auth --status                 # Show session and scheduler status
-leetcode-runner-cli auth --refresh                # Verify or refresh the session
-leetcode-runner-cli auth --logout                 # Remove secrets and browser data
-leetcode-runner-cli auth --browser /path/to/chrome
-leetcode-runner-cli auth --enable-auto-refresh    # Enable OS-native periodic refresh
-leetcode-runner-cli auth --disable-auto-refresh   # Disable periodic refresh
+leetcode-runner-cli auth -l                       # Force a fresh browser login
+leetcode-runner-cli auth -s                       # Show session and scheduler status
+leetcode-runner-cli auth -r                       # Verify or refresh the session
+leetcode-runner-cli auth -o                       # Remove secrets and browser data
+leetcode-runner-cli auth -b /path/to/chrome
+leetcode-runner-cli auth -e                       # Enable OS-native periodic refresh
+leetcode-runner-cli auth -d                       # Disable periodic refresh
 ```
 
 Auto-refresh uses a systemd user timer on Linux, launchd on macOS, or Task Scheduler
@@ -213,14 +213,17 @@ leetcode-runner-cli [COMMAND] [OPTIONS]
 
 | Command | Alias | Description | Options |
 | :------ | :---- | :---------- | :------ |
-| `auth` | `a` | Authenticate and manage the stored session | `--login`, `--status`, `--refresh`, `--logout`, `--browser`, `--enable-auto-refresh`, `--disable-auto-refresh` |
-| `daily-challenge` | `d` | Fetch today's daily challenge | `--no-code-save` |
-| `question` | `q` | Fetch a question by number, title slug, or LeetCode URL | `[QUESTION]`, `--no-code-save` |
-| `run` | `r` | Execute code with default or custom testcases | `--file`, `--testcase-file` |
-| `submit` | `s` | Run testcases, then submit if all pass | `--file`, `--testcase-file` |
-| `fast-submit` | `fs` | Submit without a testcase run | `--file` |
-| `pack` | `p` | Pack the solution and question description | `--file` |
-| `completions` | — | Generate shell completion scripts | `[SHELL]` (`bash`, `elvish`, `fish`, `powershell`, `zsh`) |
+| `auth` | `a` | Authenticate and manage the stored session | `-l, --login`, `-s, --status`, `-r, --refresh`, `-o, --logout`, `-b PATH, --browser PATH`, `-e, --enable-auto-refresh`, `-d, --disable-auto-refresh` |
+| `daily-challenge` | `d` | Fetch today's daily challenge | `-n, --no-code-save` |
+| `question` | `q` | Fetch a question by number, title slug, or LeetCode URL | `[QUESTION]`, `-n, --no-code-save` |
+| `run` | `r` | Execute code with default or custom testcases | `-f FILE, --file FILE`, `-t FILE, --testcase-file FILE` |
+| `submit` | `s` | Run testcases, then submit if all pass | `-f FILE, --file FILE`, `-t FILE, --testcase-file FILE` |
+| `fast-submit` | `fs` | Submit without a testcase run | `-f FILE, --file FILE` |
+| `pack` | `p` | Pack the solution and question description | `-f FILE, --file FILE`, `-c, --code-only` |
+| `completions` | `comp` | Generate shell completion scripts | `[SHELL]` (`bash`, `elvish`, `fish`, `powershell`, `zsh`) |
+
+`-h, --help` and `-V, --version` are available where applicable. Positional
+arguments such as `[QUESTION]` and `[SHELL]` are completed as values, not options.
 
 ## Solution files
 
