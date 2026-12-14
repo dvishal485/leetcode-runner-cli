@@ -92,9 +92,9 @@ impl BoilerPlateCode {
     pub(crate) fn save_code<P: AsRef<Path>>(&self, file_path: P, title_slug: &str) -> Result<()> {
         let language = Language::from_str(&self.langSlug)?;
         let mut file = std::fs::File::create(file_path)?;
-        let start_comment = format!(" {} #LCSTART\n", language.inline_comment_start());
+        let start_comment = format!("{} #LCSTART\n", language.inline_comment_start());
         let end_comment = format!(
-            " {} #LCEND https://leetcode.com/problems/{}/\n\n",
+            "{} #LCEND https://leetcode.com/problems/{}/\n",
             language.inline_comment_start(),
             title_slug.to_lowercase().trim().replace(" ", "-")
         );
@@ -138,7 +138,7 @@ mod tests {
 
         assert_eq!(
             code,
-            " # #LCSTART\nprint('hello')\n # #LCEND https://leetcode.com/problems/two-sum/\n\n"
+            "# #LCSTART\nprint('hello')\n# #LCEND https://leetcode.com/problems/two-sum/\n\n"
         );
     }
 }
