@@ -36,6 +36,10 @@ pub struct Success {
     pub submission_id: String,
     pub status_msg: String,
     pub state: String,
+    #[serde(default)]
+    pub runtime_error: Option<String>,
+    #[serde(default)]
+    pub full_runtime_error: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -172,8 +176,30 @@ impl fmt::Display for Success {
         let mut part2 = Vec::with_capacity(testcase_count);
         for i in 0..testcase_count {
             let is_correct = self.compare_result.chars().nth(i).unwrap_or('0') == '1';
+            let runtime_error = if !is_correct && i + 1 == testcase_count {
+                let error = self
+                    .runtime_error
+                    .as_deref()
+                    .filter(|error| !error.is_empty());
+                let full_error = self
+                    .full_runtime_error
+                    .as_deref()
+                    .filter(|error| !error.is_empty());
+                match (error, full_error) {
+                    (Some(error), Some(full_error)) => format!(
+                        "\nRuntime Error:\nError Message:\n{error}\n\nFull error message:\n{full_error}\n"
+                    ),
+                    (Some(error), None) => format!("\nRuntime Error:\n{error}\n"),
+                    (None, Some(full_error)) => {
+                        format!("\nRuntime Error:\n{full_error}\n")
+                    }
+                    (None, None) => String::new(),
+                }
+            } else {
+                String::new()
+            };
             part2.push(format!(
-                "{sep}\n{1}\n{sep}\n{0:10}: {2:?}\n{5:10}: {3:?}\n\n{4}",
+                "{sep}\n{1}\n{sep}\n{0:10}: {2:?}\n{5:10}: {3:?}\n\n{4}{6}",
                 "Output",
                 if is_correct {
                     format!("Testcase {} execution success", i + 1)
@@ -192,6 +218,7 @@ impl fmt::Display for Success {
                     String::new()
                 },
                 "Expected",
+                runtime_error,
                 sep = seperator.yellow()
             ));
         }
@@ -285,11 +312,70 @@ mod tests {
             submission_id: String::new(),
             status_msg: "Accepted".to_string(),
             state: "SUCCESS".to_string(),
+            runtime_error: None,
+            full_runtime_error: None,
         };
 
         let output = result.to_string();
 
         assert!(output.contains("Testcase 1 execution success"));
         assert!(!output.contains("Testcase 2 execution failed"));
+    }
+
+    #[test]
+    fn display_shows_runtime_error_below_failed_testcase_details() {
+        let result = Success {
+            status_code: 15,
+            lang: "cpp".to_string(),
+            run_success: false,
+            status_runtime: "N/A".to_string(),
+            memory: 8_844_000,
+            code_answer: vec!["[7,0,8]".to_string(), "[0]".to_string(), String::new()],
+            code_output: vec![],
+            std_output: vec![String::new(), String::new(), String::new()],
+            elapsed_time: 18,
+            task_finish_time: 1,
+            expected_status_code: 10,
+            expected_lang: "cpp".to_string(),
+            expected_run_success: true,
+            expected_status_runtime: "0".to_string(),
+            expected_memory: 8_264_000,
+            expected_code_answer: vec![
+                "[7,0,8]".to_string(),
+                "[0]".to_string(),
+                "[8,9,9,9,0,0,0,1]".to_string(),
+                String::new(),
+            ],
+            expected_code_output: vec![],
+            expected_std_output: vec![String::new(), String::new(), String::new(), String::new()],
+            expected_elapsed_time: 19,
+            expected_task_finish_time: 1,
+            correct_answer: false,
+            compare_result: "110".to_string(),
+            total_correct: 2,
+            total_testcases: 3,
+            status_memory: "N/A".to_string(),
+            submission_id: String::new(),
+            status_msg: "Runtime Error".to_string(),
+            state: "SUCCESS".to_string(),
+            runtime_error: Some(
+                "Line 8: Char 58: runtime error: member access within null pointer of type 'ListNode' (solution.cpp)"
+                    .to_string(),
+            ),
+            full_runtime_error: Some(
+                "Line 8: Char 58: runtime error: member access within null pointer of type 'ListNode' (solution.cpp)\nSUMMARY: UndefinedBehaviorSanitizer: undefined-behavior prog_joined.cpp:17:58"
+                    .to_string(),
+            ),
+        };
+
+        let output = result.to_string();
+        let testcase_details = output.find("[8,9,9,9,0,0,0,1]").unwrap();
+        let runtime_error = output.find("Runtime Error:\n").unwrap();
+
+        assert!(runtime_error > testcase_details);
+        assert!(output.contains(
+            "Line 8: Char 58: runtime error: member access within null pointer of type 'ListNode' (solution.cpp)"
+        ));
+        assert!(output.contains("SUMMARY: UndefinedBehaviorSanitizer"));
     }
 }
