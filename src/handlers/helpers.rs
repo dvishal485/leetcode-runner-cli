@@ -138,7 +138,7 @@ mod tests {
 
         assert_eq!(
             code,
-            "# #LCSTART\nprint('hello')\n# #LCEND https://leetcode.com/problems/two-sum/\n\n"
+            "# #LCSTART\nprint('hello')\n# #LCEND https://leetcode.com/problems/two-sum/\n"
         );
     }
 }
