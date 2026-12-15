@@ -110,7 +110,8 @@ specific file; without it, `testcase.txt` is included only if its question ident
 matches. By default, `main.<extension>` is a copy of the complete source file,
 including any content outside the marked solution. Use `-s`/`--strip-code` to save
 only the extracted solution. Use `-c`/`--code-only` to pack only the source file,
-without a README or testcase file:
+without a README or testcase file. If `main.<extension>` already exists in the pack
+directory, the source file's original name is preserved instead:
 
 ```bash
 leetcode-runner-cli pack --file main.rs --testcase-file cases.txt

@@ -350,12 +350,13 @@ leetcode-runner-cli pack --file src/main.rs
 ```
 
 Packing creates a directory named `<question-id>-<problem-slug>`. It contains a
-solution file named `main.<extension>` (a copy of the complete source file by default)
+solution file named `main.<extension>` by default (a copy of the complete source file)
 and a `README.md` containing the problem description. A testcase file supplied with
 `-t` is included; otherwise, `testcase.txt` is included only when its question
 identifier matches. Use `--strip-code` to save only the extracted solution instead of
 the complete source file. Use `--code-only` to include only the source file, without a
-README or testcase file:
+README or testcase file. If `main.<extension>` already exists in the pack directory,
+the source file's original name is preserved instead:
 
 ```bash
 leetcode-runner-cli pack --file src/main.rs --testcase-file cases.txt

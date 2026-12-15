@@ -73,6 +73,18 @@ pub(crate) fn submit(lc: &LeetCode<Authorized>, code_file: CodeFile) -> Result<(
     Ok(())
 }
 
+fn packed_code_path(pack_dir: &Path, source_path: &Path, extension: &str) -> PathBuf {
+    let default_path = pack_dir.join(format!("main.{extension}"));
+    if !default_path.exists() {
+        default_path
+    } else {
+        match source_path.file_name() {
+            Some(filename) => pack_dir.join(filename),
+            None => default_path,
+        }
+    }
+}
+
 pub(crate) fn pack(
     lc: &LeetCode<Authorized>,
     file: Option<std::path::PathBuf>,
@@ -120,7 +132,11 @@ pub(crate) fn pack(
     // create a file with the code
     std::fs::create_dir_all(&pack_dir)?;
 
-    let output_path = Path::new(&pack_dir).join(format!("main.{}", code_file.language.extension()));
+    let output_path = packed_code_path(
+        Path::new(&pack_dir),
+        &code_file.path,
+        code_file.language.extension(),
+    );
     if strip_code {
         std::fs::write(&output_path, code_file.code)?;
     } else {
@@ -206,4 +222,55 @@ pub(crate) fn pack(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static NEXT_TEMP_DIR: AtomicUsize = AtomicUsize::new(0);
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "{}-pack-output-{}-{}",
+                env!("CARGO_PKG_NAME"),
+                std::process::id(),
+                NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed)
+            ));
+            std::fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            std::fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+
+    #[test]
+    fn pack_uses_default_name_until_it_exists_then_preserves_source_name() {
+        let temp_dir = TempDir::new();
+        let source_path = Path::new("src/solution.rs");
+        let default_path = temp_dir.0.join("main.rs");
+
+        assert_eq!(
+            packed_code_path(&temp_dir.0, source_path, "rs"),
+            default_path
+        );
+        std::fs::write(&default_path, "first packed source").unwrap();
+
+        assert_eq!(
+            packed_code_path(&temp_dir.0, source_path, "rs"),
+            temp_dir.0.join("solution.rs")
+        );
+        assert_eq!(
+            packed_code_path(&temp_dir.0, Path::new("src/main.rs"), "rs"),
+            default_path
+        );
+    }
 }
