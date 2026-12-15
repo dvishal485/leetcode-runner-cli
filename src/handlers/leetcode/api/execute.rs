@@ -1,23 +1,116 @@
 use crate::handlers::{leetcode::*, utils::ExecutionResult};
 
 use color_eyre::eyre::{Context, Result, bail};
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+const TESTCASE_HEADER_PREFIX: &str = "# leetcode-runner-cli testcase: ";
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TestcaseIdentifier {
+    question_id: Option<String>,
+    title_slug: Option<String>,
+}
+
+impl TestcaseIdentifier {
+    fn matches(&self, question_id: &str, title_slug: &str) -> bool {
+        let identifier_question_id = self.question_id.as_deref().filter(|id| !id.is_empty());
+        let identifier_title_slug = self.title_slug.as_deref().filter(|slug| !slug.is_empty());
+
+        (identifier_question_id.is_some() || identifier_title_slug.is_some())
+            && identifier_question_id.is_none_or(|id| id == question_id)
+            && identifier_title_slug.is_none_or(|slug| slug == title_slug)
+    }
+}
+
+fn read_testcase_file(contents: &str) -> (Option<TestcaseIdentifier>, &str) {
+    let Some((header, testcases)) = contents.split_once('\n') else {
+        return (None, contents);
+    };
+    let Some(identifier) = header
+        .strip_suffix('\r')
+        .unwrap_or(header)
+        .strip_prefix(TESTCASE_HEADER_PREFIX)
+        .and_then(|json| serde_json::from_str::<TestcaseIdentifier>(json).ok())
+        .filter(|identifier| {
+            identifier
+                .question_id
+                .as_deref()
+                .is_some_and(|id| !id.is_empty())
+                || identifier
+                    .title_slug
+                    .as_deref()
+                    .is_some_and(|slug| !slug.is_empty())
+        })
+    else {
+        return (None, contents);
+    };
+    (Some(identifier), testcases)
+}
+
+fn write_default_testcases(
+    path: &Path,
+    question_id: &str,
+    title_slug: &str,
+    testcases: &str,
+) -> Result<()> {
+    let identifier = TestcaseIdentifier {
+        question_id: Some(question_id.to_string()),
+        title_slug: Some(title_slug.to_string()),
+    };
+    let header = serde_json::to_string(&identifier)?;
+    std::fs::write(
+        path,
+        format!("{TESTCASE_HEADER_PREFIX}{header}\n{testcases}"),
+    )?;
+    println!("Wrote default testcases to {}", path.display());
+    Ok(())
+}
+
+fn load_testcases(
+    path: &Path,
+    force_download: bool,
+    question_id: &str,
+    title_slug: &str,
+    default_testcases: &str,
+) -> Result<String> {
+    if force_download || !path.exists() {
+        write_default_testcases(path, question_id, title_slug, default_testcases)?;
+        return Ok(default_testcases.to_string());
+    }
+
+    let contents = std::fs::read_to_string(path)?;
+    let (identifier, testcases) = read_testcase_file(&contents);
+    match identifier {
+        Some(identifier) if identifier.matches(question_id, title_slug) => {
+            Ok(testcases.to_string())
+        }
+        Some(_) => {
+            write_default_testcases(path, question_id, title_slug, default_testcases)?;
+            Ok(default_testcases.to_string())
+        }
+        None => Ok(contents),
+    }
+}
 
 impl LeetCode<Authorized> {
-    pub fn execute_default(&self, codefile: &CodeFile) -> Result<ExecutionResult> {
-        self.execute(codefile, String::new())
-    }
-    pub fn execute(&self, codefile: &CodeFile, mut data_input: String) -> Result<ExecutionResult> {
+    pub fn execute_with_testcase_file(
+        &self,
+        codefile: &CodeFile,
+        testcase_file: &Path,
+        force_download: bool,
+    ) -> Result<ExecutionResult> {
         let question_title = codefile.question_title.clone();
         let ques = self.question_metadata(&question_title)?;
-        if data_input.is_empty() {
-            data_input = ques.exampleTestcaseList.join("\n");
-
-            // write this to testcase.txt
-            let mut file = std::fs::File::create("testcase.txt")?;
-            std::io::Write::write_all(&mut file, data_input.as_bytes())?;
-            println!("Wrote default testcases to testcase.txt");
-        }
-
+        let default_testcases = ques.exampleTestcaseList.join("\n");
+        let data_input = load_testcases(
+            testcase_file,
+            force_download,
+            &ques.questionId,
+            &question_title,
+            &default_testcases,
+        )?;
         let question_id = ques.questionId;
 
         self._execute(
@@ -80,6 +173,7 @@ impl LeetCode<Authorized> {
                                 println!("Status : Evaluation Pending");
                             }
                         }
+
                         PendingState::Started => {
                             if last_state != PendingState::Started {
                                 println!("Status : Execution Started");
@@ -102,5 +196,116 @@ impl LeetCode<Authorized> {
                 not_pending_data => return Ok(not_pending_data),
             };
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static NEXT_TEMP_DIR: AtomicUsize = AtomicUsize::new(0);
+
+    struct TempDir(std::path::PathBuf);
+
+    impl TempDir {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "leetcode-runner-cli-testcases-{}-{}",
+                std::process::id(),
+                NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed)
+            ));
+            std::fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            std::fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+
+    #[test]
+    fn downloaded_testcases_are_identified_and_reused() {
+        let temp_dir = TempDir::new();
+        let path = temp_dir.0.join("testcase.txt");
+        let first = "[1]\n2";
+        let refreshed = "[3]\n4";
+
+        assert_eq!(
+            load_testcases(&path, false, "42", "example-question", first).unwrap(),
+            first
+        );
+        assert_eq!(
+            load_testcases(&path, false, "42", "example-question", refreshed).unwrap(),
+            first
+        );
+
+        let contents = std::fs::read_to_string(path).unwrap();
+        let (identifier, testcases) = read_testcase_file(&contents);
+        assert!(identifier.unwrap().matches("42", "example-question"));
+        assert_eq!(testcases, first);
+    }
+
+    #[test]
+    fn custom_testcases_without_identifier_are_not_rewritten() {
+        let temp_dir = TempDir::new();
+        let path = temp_dir.0.join("custom.txt");
+        let custom = "[5]\n6";
+        std::fs::write(&path, custom).unwrap();
+
+        assert_eq!(
+            load_testcases(&path, false, "42", "example-question", "[1]\n2").unwrap(),
+            custom
+        );
+        assert_eq!(std::fs::read_to_string(path).unwrap(), custom);
+    }
+
+    #[test]
+    fn testcase_identifier_can_match_by_slug_alone() {
+        let contents =
+            format!("{TESTCASE_HEADER_PREFIX}{{\"titleSlug\":\"example-question\"}}\n[1]");
+        let (identifier, testcases) = read_testcase_file(&contents);
+
+        assert!(identifier.unwrap().matches("42", "example-question"));
+        assert_eq!(testcases, "[1]");
+    }
+
+    #[test]
+    fn missing_or_forced_testcase_file_is_written_with_question_identifier() {
+        let temp_dir = TempDir::new();
+        let path = temp_dir.0.join("testcase.txt");
+        let first = "[1]\n2";
+        let refreshed = "[3]\n4";
+
+        assert_eq!(
+            load_testcases(&path, false, "42", "example-question", first).unwrap(),
+            first
+        );
+        assert_eq!(
+            load_testcases(&path, true, "42", "example-question", refreshed).unwrap(),
+            refreshed
+        );
+        let contents = std::fs::read_to_string(path).unwrap();
+        let (identifier, testcases) = read_testcase_file(&contents);
+        assert!(identifier.unwrap().matches("42", "example-question"));
+        assert_eq!(testcases, refreshed);
+    }
+
+    #[test]
+    fn testcase_file_with_another_question_identifier_is_refreshed() {
+        let temp_dir = TempDir::new();
+        let path = temp_dir.0.join("testcase.txt");
+        write_default_testcases(&path, "7", "other-question", "[1]").unwrap();
+
+        assert_eq!(
+            load_testcases(&path, false, "42", "example-question", "[2]").unwrap(),
+            "[2]"
+        );
+        let contents = std::fs::read_to_string(path).unwrap();
+        let (identifier, testcases) = read_testcase_file(&contents);
+        assert!(identifier.unwrap().matches("42", "example-question"));
+        assert_eq!(testcases, "[2]");
     }
 }

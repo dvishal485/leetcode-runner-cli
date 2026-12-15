@@ -89,8 +89,9 @@ fn main() -> Result<()> {
         Commands::Run {
             file,
             testcase_file: testcases,
+            download_testcases,
         } => {
-            execute_testcases(file, testcases, &lc)?;
+            execute_testcases(file, testcases, download_testcases, &lc)?;
         }
         Commands::FastSubmit { file } => {
             let code_file = if let Some(path) = file {
@@ -104,8 +105,10 @@ fn main() -> Result<()> {
         Commands::Submit {
             file,
             testcase_file: testcases,
+            download_testcases,
         } => {
-            let (is_correct, code_file) = execute_testcases(file, testcases, &lc)?;
+            let (is_correct, code_file) =
+                execute_testcases(file, testcases, download_testcases, &lc)?;
             if is_correct {
                 submit(&lc, code_file)?;
             } else {

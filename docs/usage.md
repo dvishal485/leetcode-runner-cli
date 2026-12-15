@@ -59,7 +59,9 @@ Run LeetCode's example cases:
 leetcode-runner-cli run
 ```
 
-This writes the examples to `testcase.txt` before sending them to LeetCode.
+The CLI stores downloaded examples in `testcase.txt` with a question identifier and
+reuses them on later runs of that question. An existing file without an identifier is
+treated as custom input and is not modified automatically.
 
 Run a custom testcase file:
 
@@ -68,6 +70,15 @@ leetcode-runner-cli run --testcase-file testcase.txt
 ```
 
 The file contents use LeetCode's newline-separated argument format.
+
+If the selected testcase file does not exist, it is created with the question's
+default examples. Force a fresh download with `-d`/`--download-testcases`; when used
+with `-t`, the selected file is replaced with the downloaded examples:
+
+```bash
+leetcode-runner-cli run -d
+leetcode-runner-cli run -d -t cases.txt
+```
 
 ## Submit
 
@@ -134,7 +145,8 @@ leetcode-runner-cli pack --help
 leetcode-runner-cli completions --help
 ```
 
-Short options: `-f` selects a source file, `-t` selects a testcase file, `-n` skips
-boilerplate generation, and `-c` packs only the extracted code. Authentication options
-use `-l` (login), `-r` (refresh), `-s` (status), `-o` (logout), `-b PATH` (browser),
-`-e` (enable auto-refresh), and `-d` (disable auto-refresh).
+Short options: `-f` selects a source file, `-t` selects a testcase file, `-d` refreshes
+default testcases, `-n` skips boilerplate generation, and `-c` packs only the extracted
+code. Authentication options are scoped to `auth`: `-l` (login), `-r` (refresh),
+`-s` (status), `-o` (logout), `-b PATH` (browser), `-e` (enable auto-refresh), and
+`auth -d` (disable auto-refresh).

@@ -216,8 +216,8 @@ leetcode-runner-cli [COMMAND] [OPTIONS]
 | `auth` | `a` | Authenticate and manage the stored session | `-l, --login`, `-s, --status`, `-r, --refresh`, `-o, --logout`, `-b PATH, --browser PATH`, `-e, --enable-auto-refresh`, `-d, --disable-auto-refresh` |
 | `daily-challenge` | `d` | Fetch today's daily challenge | `-n, --no-code-save` |
 | `question` | `q` | Fetch a question by number, title slug, or LeetCode URL | `[QUESTION]`, `-n, --no-code-save` |
-| `run` | `r` | Execute code with default or custom testcases | `-f FILE, --file FILE`, `-t FILE, --testcase-file FILE` |
-| `submit` | `s` | Run testcases, then submit if all pass | `-f FILE, --file FILE`, `-t FILE, --testcase-file FILE` |
+| `run` | `r` | Execute code with default or custom testcases | `-f FILE, --file FILE`, `-t FILE, --testcase-file FILE`, `-d, --download-testcases` |
+| `submit` | `s` | Run testcases, then submit if all pass | `-f FILE, --file FILE`, `-t FILE, --testcase-file FILE`, `-d, --download-testcases` |
 | `fast-submit` | `fs` | Submit without a testcase run | `-f FILE, --file FILE` |
 | `pack` | `p` | Pack the solution and question description | `-f FILE, --file FILE`, `-c, --code-only` |
 | `completions` | `comp` | Generate shell completion scripts | `[SHELL]` (`bash`, `elvish`, `fish`, `powershell`, `zsh`) |
@@ -284,12 +284,18 @@ link are prepared automatically. Use `--no-code-save` to skip code generation.
 
 ## Testcases
 
-Without `--testcase-file`, the CLI fetches the LeetCode example testcases and writes
-them to `testcase.txt` in the current directory.
+Without `--testcase-file`, the CLI reads or creates `testcase.txt` in the current
+directory. Downloaded testcase files include a question identifier and are reused when
+running that same question. Existing testcase files without an identifier are treated
+as custom input and are not modified unless `--download-testcases` is specified.
 
 ```bash
 leetcode-runner-cli run
 # Creates testcase.txt and runs the example testcases
+
+# Force-refresh defaults, optionally choosing the output file
+leetcode-runner-cli run --download-testcases
+leetcode-runner-cli run --download-testcases --testcase-file cases.txt
 ```
 
 To provide custom cases, create a file containing argument values in LeetCode's
@@ -308,6 +314,10 @@ case. Separate multiple testcase cases as required by LeetCode's
 leetcode-runner-cli run --testcase-file testcase.txt
 leetcode-runner-cli submit --testcase-file testcase.txt
 ```
+
+If a selected testcase path does not exist, the CLI creates it with the question's
+default examples. Use `-d`/`--download-testcases` to refresh examples in the selected
+file. Matching downloaded files are reused even when `--testcase-file` is omitted.
 
 ## Fetching questions
 

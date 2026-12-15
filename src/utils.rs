@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::GIT_README;
 use crate::file_parser::codefile::CodeFile;
@@ -11,6 +11,7 @@ use color_eyre::eyre::{Result, bail};
 pub(crate) fn execute_testcases<P: AsRef<Path>, Q: AsRef<Path>>(
     file_path: Option<P>,
     testcases: Option<Q>,
+    download_testcases: bool,
     lc: &LeetCode<Authorized>,
 ) -> Result<(bool, CodeFile)> {
     let code_file = if let Some(path) = file_path {
@@ -19,13 +20,10 @@ pub(crate) fn execute_testcases<P: AsRef<Path>, Q: AsRef<Path>>(
         CodeFile::from_dir(".")?
     };
 
-    let eval_res = match testcases {
-        Some(testcases) => {
-            let data_input = std::fs::read_to_string(testcases)?;
-            lc.execute(&code_file, data_input)
-        }
-        None => lc.execute_default(&code_file),
-    }?;
+    let testcase_file = testcases
+        .map(|path| path.as_ref().to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("testcase.txt"));
+    let eval_res = lc.execute_with_testcase_file(&code_file, &testcase_file, download_testcases)?;
     match eval_res {
         ExecutionResult::Success(result) => {
             println!("{}", result);

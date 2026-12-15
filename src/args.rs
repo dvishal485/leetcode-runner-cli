@@ -66,6 +66,9 @@ pub enum Commands {
         #[arg(short = 't', long, value_hint = ValueHint::FilePath)]
         /// Testcases to run
         testcase_file: Option<PathBuf>,
+        /// Fetch and replace the default testcase file
+        #[arg(short = 'd', long)]
+        download_testcases: bool,
     },
     /// Submits code to LeetCode
     #[command(visible_alias = "fs")]
@@ -83,6 +86,9 @@ pub enum Commands {
         #[arg(short = 't', long, value_hint = ValueHint::FilePath)]
         /// Testcases to run
         testcase_file: Option<PathBuf>,
+        /// Fetch and replace the default testcase file
+        #[arg(short = 'd', long)]
+        download_testcases: bool,
     },
     /// Save a question as HTML
     #[command(visible_alias = "q")]
@@ -317,8 +323,20 @@ mod tests {
             cli.command,
             Some(Commands::Run {
                 file: Some(file),
-                testcase_file: Some(testcase_file)
+                testcase_file: Some(testcase_file),
+                download_testcases: false
             }) if file == *"main.rs" && testcase_file == *"testcase.txt"
+        ));
+
+        let cli =
+            Cli::try_parse_from(["leetcode-runner-cli", "r", "-d", "-t", "custom.txt"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Commands::Run {
+                testcase_file: Some(testcase_file),
+                download_testcases: true,
+                ..
+            }) if testcase_file == *"custom.txt"
         ));
 
         let cli = Cli::try_parse_from(["leetcode-runner-cli", "q", "two-sum", "-n"]).unwrap();
@@ -366,8 +384,18 @@ mod tests {
             cli.command,
             Some(Commands::Submit {
                 file: Some(file),
-                testcase_file: Some(testcase_file)
+                testcase_file: Some(testcase_file),
+                download_testcases: false
             }) if file == *"main.rs" && testcase_file == *"testcase.txt"
+        ));
+
+        let cli = Cli::try_parse_from(["leetcode-runner-cli", "s", "-d"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Commands::Submit {
+                download_testcases: true,
+                ..
+            })
         ));
     }
 
