@@ -33,10 +33,11 @@ impl LeetCode<Authorized> {
             question_id,
             typed_code,
         };
-        let data: SubmissionID = self.send_post_json_parsed(
+        let data: SubmissionID = self.send_post_json_parsed_with_rate_limit_retry(
             &url,
             &submission,
             || "Failed to fetch submission id from LeetCode, Check your submissions manually on leetcode",
+            Some(RateLimitedOperation::SubmittingSolution),
         )?;
 
         println!("Evaluating solution...");

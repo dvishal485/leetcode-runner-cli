@@ -50,10 +50,11 @@ impl LeetCode<Authorized> {
             data_input,
         };
 
-        let data: InterpretID = self.send_post_json_parsed(
+        let data: InterpretID = self.send_post_json_parsed_with_rate_limit_retry(
             &url,
             &testcase,
             || "Failed to parse JSON from LeetCode, Try again after sometime or run `leetcode-runner-cli auth --login`",
+            Some(RateLimitedOperation::RunningTestcases),
         )?;
 
         let interpret_id = data.interpret_id;

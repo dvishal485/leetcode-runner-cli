@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::time::Duration;
 
 use color_eyre::eyre::{self, Context, Result};
 use reqwest::header::{COOKIE, HeaderMap, HeaderValue, ORIGIN, REFERER, USER_AGENT};
@@ -20,6 +21,21 @@ mod api;
 
 pub struct Authorized;
 pub struct Unauthorized;
+
+#[derive(Clone, Copy)]
+pub(crate) enum RateLimitedOperation {
+    RunningTestcases,
+    SubmittingSolution,
+}
+
+impl RateLimitedOperation {
+    fn description(self) -> &'static str {
+        match self {
+            Self::RunningTestcases => "running testcases",
+            Self::SubmittingSolution => "submitting solution",
+        }
+    }
+}
 
 pub struct LeetCode<State = Unauthorized> {
     state: std::marker::PhantomData<State>,
@@ -188,18 +204,139 @@ impl LeetCode<Authorized> {
         T: DeserializeOwned,
         F: Fn() -> &'static str,
     {
-        let resp = self.send_request(|c| c.post(url).json(body))?;
+        self.send_post_json_parsed_with_rate_limit_retry(url, body, parse_err_context, None)
+    }
+
+    pub(crate) fn send_post_json_parsed_with_rate_limit_retry<B, T, F>(
+        &self,
+        url: &str,
+        body: &B,
+        parse_err_context: F,
+        operation: Option<RateLimitedOperation>,
+    ) -> Result<T>
+    where
+        B: serde::Serialize + ?Sized,
+        T: DeserializeOwned,
+        F: Fn() -> &'static str,
+    {
+        let mut send_post = || self.send_request(|c| c.post(url).json(body));
+        let resp = send_post_with_rate_limit_retry(operation, &mut send_post)?;
         let text = resp.text()?;
         match serde_json::from_str::<T>(&text) {
             Ok(parsed) => Ok(parsed),
             Err(first_err) => {
                 if !self.is_currently_signed_in() {
                     self.try_recover_session()?;
-                    let retry_resp = self.send_once(&|c| c.post(url).json(body))?;
+                    let retry_resp = send_post_with_rate_limit_retry(operation, &mut send_post)?;
                     return retry_resp.json::<T>().wrap_err(parse_err_context());
                 }
                 Err(first_err).wrap_err(parse_err_context())
             }
         }
+    }
+}
+
+const MAX_RATE_LIMIT_ATTEMPTS: usize = 3;
+const RATE_LIMIT_RETRY_DELAY: Duration = Duration::from_secs(2);
+const RATE_LIMIT_EXPLANATION: &str = "You are submitting too frequently. This is a LeetCode limitation; shorter wait times are part of LeetCode Premium.";
+
+fn send_post_with_rate_limit_retry<F>(
+    operation: Option<RateLimitedOperation>,
+    send: &mut F,
+) -> Result<reqwest::blocking::Response>
+where
+    F: FnMut() -> Result<reqwest::blocking::Response>,
+{
+    match operation {
+        Some(operation) => retry_rate_limited(
+            operation,
+            || {
+                let response = send()?;
+                Ok((response.status().as_u16(), response))
+            },
+            std::thread::sleep,
+        ),
+        None => send(),
+    }
+}
+
+fn retry_rate_limited<T, F, S>(
+    operation: RateLimitedOperation,
+    mut send: F,
+    mut sleep: S,
+) -> Result<T>
+where
+    F: FnMut() -> Result<(u16, T)>,
+    S: FnMut(Duration),
+{
+    for attempt in 1..=MAX_RATE_LIMIT_ATTEMPTS {
+        let (status, response) = send()?;
+        if status != reqwest::StatusCode::TOO_MANY_REQUESTS.as_u16() {
+            return Ok(response);
+        }
+
+        eprintln!("Warning: {RATE_LIMIT_EXPLANATION}");
+        if attempt == MAX_RATE_LIMIT_ATTEMPTS {
+            color_eyre::eyre::bail!(
+                "{RATE_LIMIT_EXPLANATION} Stopped {} after {MAX_RATE_LIMIT_ATTEMPTS} attempts because LeetCode continued returning HTTP 429.",
+                operation.description()
+            );
+        }
+
+        eprintln!(
+            "Retrying {} in {} seconds (attempt {}/{}).",
+            operation.description(),
+            RATE_LIMIT_RETRY_DELAY.as_secs(),
+            attempt + 1,
+            MAX_RATE_LIMIT_ATTEMPTS
+        );
+        sleep(RATE_LIMIT_RETRY_DELAY);
+    }
+
+    unreachable!("rate-limit retry loop always returns or errors")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rate_limit_retry_succeeds_after_waiting_between_attempts() {
+        let mut statuses = [429, 429, 200].into_iter();
+        let mut delays = Vec::new();
+
+        let result = retry_rate_limited(
+            RateLimitedOperation::RunningTestcases,
+            || Ok((statuses.next().unwrap(), "accepted")),
+            |delay| delays.push(delay),
+        )
+        .unwrap();
+
+        assert_eq!(result, "accepted");
+        assert_eq!(delays, [Duration::from_secs(2), Duration::from_secs(2)]);
+    }
+
+    #[test]
+    fn rate_limit_retry_stops_after_three_attempts() {
+        let mut attempts = 0;
+        let mut delays = Vec::new();
+
+        let error = retry_rate_limited(
+            RateLimitedOperation::SubmittingSolution,
+            || {
+                attempts += 1;
+                Ok((429, ()))
+            },
+            |delay| delays.push(delay),
+        )
+        .unwrap_err()
+        .to_string();
+
+        assert_eq!(attempts, 3);
+        assert_eq!(delays, [Duration::from_secs(2), Duration::from_secs(2)]);
+        assert!(error.contains("You are submitting too frequently."));
+        assert!(error.contains("LeetCode limitation"));
+        assert!(error.contains("LeetCode Premium"));
+        assert!(error.contains("after 3 attempts"));
     }
 }
