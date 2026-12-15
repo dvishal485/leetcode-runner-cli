@@ -340,8 +340,8 @@ leetcode-runner-cli question koko-eating-bananas --no-code-save
 leetcode-runner-cli daily-challenge --no-code-save
 ```
 
-Fetched question HTML is saved as `<title-slug>.html` (or `daily_challenge.html`) and
-opened in the default browser.
+Fetched question HTML is saved as `<question-id>-<title-slug>.html` (or
+`daily_challenge.html` for the daily challenge) and opened in the default browser.
 
 ## Packing solutions
 

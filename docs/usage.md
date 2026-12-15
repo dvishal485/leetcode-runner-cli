@@ -23,7 +23,8 @@ leetcode-runner-cli daily-challenge
 
 The question command saves an HTML description and, unless `--no-code-save` is set,
 boilerplate code using the detected language. The daily-challenge command uses
-`daily_challenge.html`; the named-question command uses `<title-slug>.html`.
+`daily_challenge.html`; the named-question command uses
+`<question-id>-<title-slug>.html`.
 
 ## Identify a source file
 

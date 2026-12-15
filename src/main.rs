@@ -79,8 +79,9 @@ fn main() -> Result<()> {
                 lc.save_boiler_code(&slug)?;
             }
 
+            let question_id = lc.question_metadata(&slug)?.questionId;
             let question = lc.question_content(&slug)?;
-            let filename = format!("{}.html", slug);
+            let filename = format!("{question_id}-{slug}.html");
             // save to filename
             std::fs::write(&filename, question.content)?;
             println!("Saved question as HTML to {}", filename.cyan());
