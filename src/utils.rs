@@ -20,10 +20,16 @@ pub(crate) fn execute_testcases<P: AsRef<Path>, Q: AsRef<Path>>(
         CodeFile::from_dir(".")?
     };
 
+    let is_default_testcase_file = testcases.is_none();
     let testcase_file = testcases
         .map(|path| path.as_ref().to_path_buf())
         .unwrap_or_else(|| PathBuf::from("testcase.txt"));
-    let eval_res = lc.execute_with_testcase_file(&code_file, &testcase_file, download_testcases)?;
+    let eval_res = lc.execute_with_testcase_file(
+        &code_file,
+        &testcase_file,
+        download_testcases,
+        is_default_testcase_file,
+    )?;
     match eval_res {
         ExecutionResult::Success(result) => {
             println!("{}", result);

@@ -90,6 +90,7 @@ fn write_default_testcases(
 fn load_testcases(
     path: &Path,
     force_download: bool,
+    is_default_file: bool,
     question_id: &str,
     title_slug: &str,
     default_testcases: &str,
@@ -106,6 +107,10 @@ fn load_testcases(
             Ok(testcases.to_string())
         }
         Some(_) => {
+            write_default_testcases(path, question_id, title_slug, default_testcases)?;
+            Ok(default_testcases.to_string())
+        }
+        None if is_default_file => {
             write_default_testcases(path, question_id, title_slug, default_testcases)?;
             Ok(default_testcases.to_string())
         }
@@ -128,6 +133,7 @@ impl LeetCode<Authorized> {
         codefile: &CodeFile,
         testcase_file: &Path,
         force_download: bool,
+        is_default_testcase_file: bool,
     ) -> Result<ExecutionResult> {
         let question_title = codefile.question_title.clone();
         let ques = self.question_metadata(&question_title)?;
@@ -135,6 +141,7 @@ impl LeetCode<Authorized> {
         let data_input = load_testcases(
             testcase_file,
             force_download,
+            is_default_testcase_file,
             &ques.questionId,
             &question_title,
             &default_testcases,
@@ -261,11 +268,11 @@ mod tests {
         let refreshed = "[3]\n4";
 
         assert_eq!(
-            load_testcases(&path, false, "42", "example-question", first).unwrap(),
+            load_testcases(&path, false, false, "42", "example-question", first).unwrap(),
             first
         );
         assert_eq!(
-            load_testcases(&path, false, "42", "example-question", refreshed).unwrap(),
+            load_testcases(&path, false, false, "42", "example-question", refreshed).unwrap(),
             first
         );
 
@@ -283,10 +290,28 @@ mod tests {
         std::fs::write(&path, custom).unwrap();
 
         assert_eq!(
-            load_testcases(&path, false, "42", "example-question", "[1]\n2").unwrap(),
+            load_testcases(&path, false, false, "42", "example-question", "[1]\n2").unwrap(),
             custom
         );
         assert_eq!(std::fs::read_to_string(path).unwrap(), custom);
+    }
+
+    #[test]
+    fn default_testcase_file_without_identifier_is_refetched() {
+        let temp_dir = TempDir::new();
+        let path = temp_dir.0.join("testcase.txt");
+        std::fs::write(&path, "[5]\n6").unwrap();
+        let downloaded = "[1]\n2";
+
+        assert_eq!(
+            load_testcases(&path, false, true, "42", "example-question", downloaded).unwrap(),
+            downloaded
+        );
+
+        let contents = std::fs::read_to_string(path).unwrap();
+        let (identifier, testcases) = read_testcase_file(&contents);
+        assert!(identifier.unwrap().matches("42", "example-question"));
+        assert_eq!(testcases, downloaded);
     }
 
     #[test]
@@ -320,11 +345,11 @@ mod tests {
         let refreshed = "[3]\n4";
 
         assert_eq!(
-            load_testcases(&path, false, "42", "example-question", first).unwrap(),
+            load_testcases(&path, false, false, "42", "example-question", first).unwrap(),
             first
         );
         assert_eq!(
-            load_testcases(&path, true, "42", "example-question", refreshed).unwrap(),
+            load_testcases(&path, true, false, "42", "example-question", refreshed).unwrap(),
             refreshed
         );
         let contents = std::fs::read_to_string(path).unwrap();
@@ -340,7 +365,7 @@ mod tests {
         write_default_testcases(&path, "7", "other-question", "[1]").unwrap();
 
         assert_eq!(
-            load_testcases(&path, false, "42", "example-question", "[2]").unwrap(),
+            load_testcases(&path, false, true, "42", "example-question", "[2]").unwrap(),
             "[2]"
         );
         let contents = std::fs::read_to_string(path).unwrap();
