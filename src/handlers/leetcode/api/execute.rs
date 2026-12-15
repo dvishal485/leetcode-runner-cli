@@ -54,6 +54,20 @@ fn read_testcase_file(contents: &str) -> (Option<TestcaseIdentifier>, &str) {
     (Some(identifier), testcases)
 }
 
+fn testcase_file_belongs_to_question(
+    path: &Path,
+    question_id: &str,
+    title_slug: &str,
+) -> Result<bool> {
+    let contents = match std::fs::read_to_string(path) {
+        Ok(contents) => contents,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error.into()),
+    };
+    let (identifier, _) = read_testcase_file(&contents);
+    Ok(identifier.is_some_and(|identifier| identifier.matches(question_id, title_slug)))
+}
+
 fn write_default_testcases(
     path: &Path,
     question_id: &str,
@@ -100,6 +114,15 @@ fn load_testcases(
 }
 
 impl LeetCode<Authorized> {
+    pub(crate) fn testcase_file_belongs_to_question(
+        &self,
+        path: &Path,
+        question_id: &str,
+        title_slug: &str,
+    ) -> Result<bool> {
+        testcase_file_belongs_to_question(path, question_id, title_slug)
+    }
+
     pub fn execute_with_testcase_file(
         &self,
         codefile: &CodeFile,
@@ -274,6 +297,19 @@ mod tests {
 
         assert!(identifier.unwrap().matches("42", "example-question"));
         assert_eq!(testcases, "[1]");
+    }
+
+    #[test]
+    fn testcase_file_belongs_only_to_the_matching_question() {
+        let temp_dir = TempDir::new();
+        let path = temp_dir.0.join("testcase.txt");
+
+        assert!(!testcase_file_belongs_to_question(&path, "42", "example-question").unwrap());
+        std::fs::write(&path, "[1]\n2").unwrap();
+        assert!(!testcase_file_belongs_to_question(&path, "42", "example-question").unwrap());
+        write_default_testcases(&path, "42", "example-question", "[1]\n2").unwrap();
+        assert!(testcase_file_belongs_to_question(&path, "42", "example-question").unwrap());
+        assert!(!testcase_file_belongs_to_question(&path, "7", "other-question").unwrap());
     }
 
     #[test]

@@ -104,12 +104,17 @@ Create a problem directory containing the source solution and problem descriptio
 leetcode-runner-cli pack --file main.rs
 ```
 
-The directory is named `<question-id>-<title-slug>` and includes `main.<extension>` and
-`README.md`. By default, `main.<extension>` is a copy of the complete source file,
-including any content outside the marked solution. Use `--code-only` to save only the
-extracted LeetCode solution:
+The directory is named `<question-id>-<title-slug>` and includes `main.<extension>`,
+`README.md`, and optionally a testcase file. Pass `-t`/`--testcase-file` to include a
+specific file; without it, `testcase.txt` is included only if its question identifier
+matches. By default, `main.<extension>` is a copy of the complete source file,
+including any content outside the marked solution. Use `-s`/`--strip-code` to save
+only the extracted solution. Use `-c`/`--code-only` to pack only the source file,
+without a README or testcase file:
 
 ```bash
+leetcode-runner-cli pack --file main.rs --testcase-file cases.txt
+leetcode-runner-cli pack --file main.rs --strip-code
 leetcode-runner-cli pack --file main.rs --code-only
 ```
 
@@ -147,7 +152,8 @@ leetcode-runner-cli completions --help
 ```
 
 Short options: `-f` selects a source file, `-t` selects a testcase file, `-d` refreshes
-default testcases, `-n` skips boilerplate generation, and `-c` packs only the extracted
-code. Authentication options are scoped to `auth`: `-l` (login), `-r` (refresh),
-`-s` (status), `-o` (logout), `-b PATH` (browser), `-e` (enable auto-refresh), and
-`auth -d` (disable auto-refresh).
+default run testcases, `-n` skips boilerplate generation, `-s` strips code outside the
+solution delimiters when packing, and `-c` packs only the source file. Authentication
+options are scoped to `auth`: `-l` (login), `-r` (refresh), `-s` (status), `-o`
+(logout), `-b PATH` (browser), `-e` (enable auto-refresh), and `auth -d` (disable
+auto-refresh).

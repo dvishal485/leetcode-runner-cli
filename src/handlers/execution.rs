@@ -169,10 +169,7 @@ impl fmt::Display for Success {
                 .to_string()
             }
         );
-        let testcase_count = self
-            .code_answer
-            .len()
-            .min(self.total_testcases);
+        let testcase_count = self.code_answer.len().min(self.total_testcases);
         let error = self
             .runtime_error
             .as_deref()
@@ -225,13 +222,14 @@ impl fmt::Display for Success {
             ));
         }
         if testcase_count == 0
-            && let Some(runtime_error) = &runtime_error {
-                part2.push(format!(
-                    "{sep}\nTestcase {} failed during execution!\n{sep}\n{runtime_error}\n",
-                    self.total_correct + 1,
-                    sep = seperator.yellow()
-                ));
-            }
+            && let Some(runtime_error) = &runtime_error
+        {
+            part2.push(format!(
+                "{sep}\nTestcase {} failed during execution!\n{sep}\n{runtime_error}\n",
+                self.total_correct + 1,
+                sep = seperator.yellow()
+            ));
+        }
 
         let may_tle = {
             // added 200 because leetcode data is not very reliabale

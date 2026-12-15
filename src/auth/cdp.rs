@@ -292,14 +292,18 @@ async fn poll_cdp_cookies(
     let captured_user_agent = if headless {
         None
     } else {
-        send_cdp_command(&mut ws, &mut next_id, "Browser.getVersion", json!({}), guard)
-            .await
-            .ok()
-            .and_then(|res| parse_cdp_user_agent(&res))
+        send_cdp_command(
+            &mut ws,
+            &mut next_id,
+            "Browser.getVersion",
+            json!({}),
+            guard,
+        )
+        .await
+        .ok()
+        .and_then(|res| parse_cdp_user_agent(&res))
     };
-    let active_user_agent = captured_user_agent
-        .as_deref()
-        .or(stored_user_agent);
+    let active_user_agent = captured_user_agent.as_deref().or(stored_user_agent);
 
     if clear_existing {
         let _ = send_cdp_command(&mut ws, &mut next_id, "Network.enable", json!({}), guard).await?;

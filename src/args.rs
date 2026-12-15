@@ -113,7 +113,13 @@ pub enum Commands {
         #[arg(short = 'f', long, value_hint = ValueHint::FilePath)]
         /// File to pack
         file: Option<PathBuf>,
-        /// Pack only the extracted LeetCode code, excluding the rest of the source file
+        #[arg(short = 't', long, value_hint = ValueHint::FilePath)]
+        /// Testcases to include in the packed directory
+        testcase_file: Option<PathBuf>,
+        /// Exclude code outside the LeetCode solution delimiters
+        #[arg(short = 's', long)]
+        strip_code: bool,
+        /// Pack only the solution file, without a README or testcase file
         #[arg(short = 'c', long)]
         code_only: bool,
     },
@@ -288,7 +294,9 @@ mod tests {
             cli.command,
             Some(Commands::Pack {
                 file: None,
-                code_only: false
+                testcase_file: None,
+                strip_code: false,
+                code_only: false,
             })
         ));
 
@@ -297,7 +305,8 @@ mod tests {
             cli.command,
             Some(Commands::Pack {
                 file: None,
-                code_only: true
+                code_only: true,
+                ..
             })
         ));
 
@@ -354,13 +363,25 @@ mod tests {
             Some(Commands::DailyChallenge { no_code_save: true })
         ));
 
-        let cli = Cli::try_parse_from(["leetcode-runner-cli", "p", "-f", "main.rs", "-c"]).unwrap();
+        let cli = Cli::try_parse_from([
+            "leetcode-runner-cli",
+            "p",
+            "-f",
+            "main.rs",
+            "-t",
+            "cases.txt",
+            "-s",
+            "-c",
+        ])
+        .unwrap();
         assert!(matches!(
             cli.command,
             Some(Commands::Pack {
                 file: Some(file),
+                testcase_file: Some(testcase_file),
+                strip_code: true,
                 code_only: true
-            }) if file == *"main.rs"
+            }) if file == *"main.rs" && testcase_file == *"cases.txt"
         ));
 
         let cli = Cli::try_parse_from(["leetcode-runner-cli", "fs", "-f", "main.rs"]).unwrap();

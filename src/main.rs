@@ -115,11 +115,18 @@ fn main() -> Result<()> {
             } else {
                 println!(
                     "{}",
-                    "Submission skipped because one or more testcases failed.".red().bold()
+                    "Submission skipped because one or more testcases failed."
+                        .red()
+                        .bold()
                 );
             }
         }
-        Commands::Pack { file, code_only } => pack(&lc, file, code_only)?,
+        Commands::Pack {
+            file,
+            testcase_file,
+            strip_code,
+            code_only,
+        } => pack(&lc, file, testcase_file, strip_code, code_only)?,
     };
 
     Ok(())

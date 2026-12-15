@@ -219,7 +219,7 @@ leetcode-runner-cli [COMMAND] [OPTIONS]
 | `run` | `r` | Execute code with default or custom testcases | `-f FILE, --file FILE`, `-t FILE, --testcase-file FILE`, `-d, --download-testcases` |
 | `submit` | `s` | Run testcases, then submit if all pass | `-f FILE, --file FILE`, `-t FILE, --testcase-file FILE`, `-d, --download-testcases` |
 | `fast-submit` | `fs` | Submit without a testcase run | `-f FILE, --file FILE` |
-| `pack` | `p` | Pack the solution and question description | `-f FILE, --file FILE`, `-c, --code-only` |
+| `pack` | `p` | Pack the solution, question description, and testcases | `-f FILE, --file FILE`, `-t FILE, --testcase-file FILE`, `-s, --strip-code`, `-c, --code-only` |
 | `completions` | `comp` | Generate shell completion scripts | `[SHELL]` (`bash`, `elvish`, `fish`, `powershell`, `zsh`) |
 
 `-h, --help` and `-V, --version` are available where applicable. Positional
@@ -351,11 +351,15 @@ leetcode-runner-cli pack --file src/main.rs
 
 Packing creates a directory named `<question-id>-<problem-slug>`. It contains a
 solution file named `main.<extension>` (a copy of the complete source file by default)
-and a `README.md` containing the problem description. The directory containing the
-solution is also updated with links in `README.md`. To save only the extracted LeetCode code
-instead, pass `--code-only`:
+and a `README.md` containing the problem description. A testcase file supplied with
+`-t` is included; otherwise, `testcase.txt` is included only when its question
+identifier matches. Use `--strip-code` to save only the extracted solution instead of
+the complete source file. Use `--code-only` to include only the source file, without a
+README or testcase file:
 
 ```bash
+leetcode-runner-cli pack --file src/main.rs --testcase-file cases.txt
+leetcode-runner-cli pack --file src/main.rs --strip-code
 leetcode-runner-cli pack --file src/main.rs --code-only
 ```
 

@@ -70,6 +70,8 @@ pub(crate) fn submit(lc: &LeetCode<Authorized>, code_file: CodeFile) -> Result<(
 pub(crate) fn pack(
     lc: &LeetCode<Authorized>,
     file: Option<std::path::PathBuf>,
+    testcase_file: Option<PathBuf>,
+    strip_code: bool,
     code_only: bool,
 ) -> Result<()> {
     let code_file = if let Some(path) = file {
@@ -82,7 +84,30 @@ pub(crate) fn pack(
         "{}-{}",
         question_metadata.questionId, code_file.question_title
     );
-    let question = lc.question_content(&code_file.question_title)?;
+    let question = if code_only {
+        None
+    } else {
+        Some(lc.question_content(&code_file.question_title)?)
+    };
+    let testcase_source = if code_only {
+        None
+    } else {
+        match testcase_file {
+            Some(path) => Some(path),
+            None => {
+                let path = PathBuf::from("testcase.txt");
+                if lc.testcase_file_belongs_to_question(
+                    &path,
+                    &question_metadata.questionId,
+                    &code_file.question_title,
+                )? {
+                    Some(path)
+                } else {
+                    None
+                }
+            }
+        }
+    };
 
     // create a directory if it doesn't exists with the question id and slug
     // create a README.md file with the question description
@@ -90,65 +115,89 @@ pub(crate) fn pack(
     std::fs::create_dir_all(&pack_dir)?;
 
     let output_path = Path::new(&pack_dir).join(format!("main.{}", code_file.language.extension()));
-    if code_only {
+    if strip_code {
         std::fs::write(&output_path, code_file.code)?;
     } else {
         let source_path = code_file.path.canonicalize()?;
         let output_is_source = output_path.exists() && output_path.canonicalize()? == source_path;
         if !output_is_source {
-            std::fs::copy(source_path, output_path)?;
+            std::fs::copy(source_path, &output_path)?;
         }
     }
+    if let Some(question) = question {
+        if let Some(testcase_source) = testcase_source {
+            let filename = testcase_source
+                .file_name()
+                .ok_or_else(|| color_eyre::eyre::eyre!("Testcase path must include a filename"))?;
+            let testcase_output = Path::new(&pack_dir).join(filename);
+            let readme_path = Path::new(&pack_dir).join(GIT_README);
+            if testcase_output == output_path || testcase_output == readme_path {
+                bail!(
+                    "Testcase filename {} conflicts with a packed output file",
+                    filename.to_string_lossy()
+                );
+            }
+            let testcase_source = testcase_source.canonicalize()?;
+            let output_is_source =
+                testcase_output.exists() && testcase_output.canonicalize()? == testcase_source;
+            if !output_is_source {
+                std::fs::copy(testcase_source, testcase_output)?;
+            }
+        }
 
-    // dont create readme if it exists
-    let question_readme_path = Path::new(&pack_dir).join(GIT_README);
-    match std::fs::OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(&question_readme_path)
-    {
-        Ok(mut readme_file) => {
-            println!(
-                "You can write your notes about question in {}",
-                question_readme_path.display()
-            );
+        // dont create readme if it exists
+        let question_readme_path = Path::new(&pack_dir).join(GIT_README);
+        match std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(&question_readme_path)
+        {
+            Ok(mut readme_file) => {
+                println!(
+                    "You can write your notes about question in {}",
+                    question_readme_path.display()
+                );
+                std::io::Write::write_all(
+                    &mut readme_file,
+                    format!(
+                        "# {title}\n[Link to Problem](https://leetcode.com/problems/{title}/description)\n\n",
+                        title = code_file.question_title
+                    )
+                    .as_bytes(),
+                )?;
+                std::io::Write::write_all(&mut readme_file, question.content.as_bytes())?;
+            }
+            _ => {
+                println!("{} already exists, skipping creation.", GIT_README);
+            }
+        };
+
+        let mut root_readme_file = std::fs::OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(GIT_README)?;
+        let mut write_to_root = true;
+        let root_readme_entry = format!(
+            "- [{title}]({pack_dir}/)\n",
+            title = code_file.question_title
+        );
+        if root_readme_file.metadata()?.len() == 0 {
             std::io::Write::write_all(
-            &mut readme_file,
-            format!(
-                "# {title}\n[Link to Problem](https://leetcode.com/problems/{title}/description)\n\n",
-                title = code_file.question_title
-            )
-            .as_bytes(),
-        )?;
-            std::io::Write::write_all(&mut readme_file, question.content.as_bytes())?;
+                &mut root_readme_file,
+                "# LeetCode Solutions\n\n".as_bytes(),
+            )?;
+        } else {
+            let mut contents = String::new();
+            std::io::Read::read_to_string(&mut root_readme_file, &mut contents)?;
+            if contents.contains(&root_readme_entry) {
+                write_to_root = false
+            }
         }
-        _ => {
-            println!("{} already exists, skipping creation.", GIT_README);
+        if write_to_root {
+            std::io::Write::write_all(&mut root_readme_file, root_readme_entry.as_bytes())?;
         }
-    };
-
-    let mut root_readme_file = std::fs::OpenOptions::new()
-        .create(true)
-        .read(true)
-        .write(true)
-        .truncate(false)
-        .open(GIT_README)?;
-    let mut write_to_root = true;
-    let root_readme_entry = format!(
-        "- [{title}]({pack_dir}/)\n",
-        title = code_file.question_title
-    );
-    if root_readme_file.metadata()?.len() == 0 {
-        std::io::Write::write_all(&mut root_readme_file, "# LeetCode Solutions\n\n".as_bytes())?;
-    } else {
-        let mut contents = String::new();
-        std::io::Read::read_to_string(&mut root_readme_file, &mut contents)?;
-        if contents.contains(&root_readme_entry) {
-            write_to_root = false
-        }
-    }
-    if write_to_root {
-        std::io::Write::write_all(&mut root_readme_file, root_readme_entry.as_bytes())?;
     }
     Ok(())
 }
