@@ -20,10 +20,10 @@ pub enum SubmissionResult {
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub enum ExecutionResult {
-    Success(Success),
+    Success(Box<Success>),
     CompileError(CompileError),
     RuntimeError(RuntimeError),
-    LimitExceeded(LimitExceeded),
+    LimitExceeded(Box<LimitExceeded>),
     WrongTestcase(WrongTestcase),
     PendingResult(PendingResult),
     Unknown(Unknown),
