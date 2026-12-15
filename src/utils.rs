@@ -77,15 +77,19 @@ pub(crate) fn pack(
     } else {
         CodeFile::from_dir(".")?
     };
+    let question_metadata = lc.question_metadata(&code_file.question_title)?;
+    let pack_dir = format!(
+        "{}-{}",
+        question_metadata.questionId, code_file.question_title
+    );
     let question = lc.question_content(&code_file.question_title)?;
 
-    // create a directory if it doesn't exists with name of question
+    // create a directory if it doesn't exists with the question id and slug
     // create a README.md file with the question description
     // create a file with the code
-    std::fs::create_dir_all(&code_file.question_title)?;
+    std::fs::create_dir_all(&pack_dir)?;
 
-    let output_path = Path::new(&code_file.question_title)
-        .join(format!("main.{}", code_file.language.extension()));
+    let output_path = Path::new(&pack_dir).join(format!("main.{}", code_file.language.extension()));
     if code_only {
         std::fs::write(&output_path, code_file.code)?;
     } else {
@@ -97,15 +101,16 @@ pub(crate) fn pack(
     }
 
     // dont create readme if it exists
+    let question_readme_path = Path::new(&pack_dir).join(GIT_README);
     match std::fs::OpenOptions::new()
         .create_new(true)
         .write(true)
-        .open(format!("{}/{}", code_file.question_title, GIT_README))
+        .open(&question_readme_path)
     {
         Ok(mut readme_file) => {
             println!(
-                "You can write your notes about question in {}/README.md",
-                code_file.question_title
+                "You can write your notes about question in {}",
+                question_readme_path.display()
             );
             std::io::Write::write_all(
             &mut readme_file,
@@ -129,28 +134,21 @@ pub(crate) fn pack(
         .truncate(false)
         .open(GIT_README)?;
     let mut write_to_root = true;
+    let root_readme_entry = format!(
+        "- [{title}]({pack_dir}/)\n",
+        title = code_file.question_title
+    );
     if root_readme_file.metadata()?.len() == 0 {
         std::io::Write::write_all(&mut root_readme_file, "# LeetCode Solutions\n\n".as_bytes())?;
     } else {
         let mut contents = String::new();
         std::io::Read::read_to_string(&mut root_readme_file, &mut contents)?;
-        if let Some(i) = contents.find(&code_file.question_title)
-            && *contents
-                .as_bytes()
-                .get(i + code_file.question_title.len())
-                .unwrap_or(&b'-')
-                == b']'
-        {
-            // this is important as questions have variation
-            // like "frog-jump", "frog-jump-ii"
+        if contents.contains(&root_readme_entry) {
             write_to_root = false
         }
     }
     if write_to_root {
-        std::io::Write::write_all(
-            &mut root_readme_file,
-            format!("- [{title}]({title}/)\n", title = code_file.question_title,).as_bytes(),
-        )?;
+        std::io::Write::write_all(&mut root_readme_file, root_readme_entry.as_bytes())?;
     }
     Ok(())
 }

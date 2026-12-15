@@ -103,7 +103,7 @@ Create a problem directory containing the source solution and problem descriptio
 leetcode-runner-cli pack --file main.rs
 ```
 
-The directory is named after the problem title slug and includes `main.<extension>` and
+The directory is named `<question-id>-<title-slug>` and includes `main.<extension>` and
 `README.md`. By default, `main.<extension>` is a copy of the complete source file,
 including any content outside the marked solution. Use `--code-only` to save only the
 extracted LeetCode solution:

@@ -4,7 +4,12 @@ use color_eyre::eyre::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-const TESTCASE_HEADER_PREFIX: &str = "# leetcode-runner-cli testcase: ";
+const TESTCASE_HEADER_PREFIX: &str = concat!("# ", env!("CARGO_PKG_NAME"), " testcase: ");
+const AUTHENTICATION_ERROR: &str = concat!(
+    "Failed to parse JSON from LeetCode, Try again after sometime or run `",
+    env!("CARGO_PKG_NAME"),
+    " auth --login`"
+);
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -146,7 +151,7 @@ impl LeetCode<Authorized> {
         let data: InterpretID = self.send_post_json_parsed_with_rate_limit_retry(
             &url,
             &testcase,
-            || "Failed to parse JSON from LeetCode, Try again after sometime or run `leetcode-runner-cli auth --login`",
+            || AUTHENTICATION_ERROR,
             Some(RateLimitedOperation::RunningTestcases),
         )?;
 
@@ -160,9 +165,7 @@ impl LeetCode<Authorized> {
             let data = self
                 .send_request(|client| client.get(&url))?
                 .json::<ExecutionResult>()
-                .wrap_err(
-                "Failed to parse JSON from LeetCode, Try again after sometime or run `leetcode-runner-cli auth --login`",
-            )?;
+                .wrap_err(AUTHENTICATION_ERROR)?;
 
             match data {
                 ExecutionResult::PendingResult(data) => {
@@ -211,7 +214,8 @@ mod tests {
     impl TempDir {
         fn new() -> Self {
             let path = std::env::temp_dir().join(format!(
-                "leetcode-runner-cli-testcases-{}-{}",
+                "{}-testcases-{}-{}",
+                env!("CARGO_PKG_NAME"),
                 std::process::id(),
                 NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed)
             ));
