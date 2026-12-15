@@ -117,32 +117,6 @@ impl BoilerPlateCode {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::BoilerPlateCode;
-
-    #[test]
-    fn save_code_places_markers_on_separate_lines() {
-        let path = std::env::temp_dir().join(format!(
-            "leetcode-runner-cli-{}-marker-test.py",
-            std::process::id()
-        ));
-        let boilerplate = BoilerPlateCode {
-            code: "print('hello')".to_string(),
-            langSlug: "python3".to_string(),
-        };
-
-        boilerplate.save_code(&path, "two sum").unwrap();
-        let code = std::fs::read_to_string(&path).unwrap();
-        std::fs::remove_file(path).unwrap();
-
-        assert_eq!(
-            code,
-            "# #LCSTART\nprint('hello')\n# #LCEND https://leetcode.com/problems/two-sum/\n"
-        );
-    }
-}
-
 impl fmt::Display for DailyChallenge {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
@@ -171,5 +145,31 @@ impl fmt::Display for Difficulty {
             Difficulty::Medium => write!(f, "{}", "Medium".bright_yellow()),
             Difficulty::Hard => write!(f, "{}", "Hard".bright_red()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BoilerPlateCode;
+
+    #[test]
+    fn save_code_places_markers_on_separate_lines() {
+        let path = std::env::temp_dir().join(format!(
+            "leetcode-runner-cli-{}-marker-test.py",
+            std::process::id()
+        ));
+        let boilerplate = BoilerPlateCode {
+            code: "print('hello')".to_string(),
+            langSlug: "python3".to_string(),
+        };
+
+        boilerplate.save_code(&path, "two sum").unwrap();
+        let code = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+
+        assert_eq!(
+            code,
+            "# #LCSTART\nprint('hello')\n# #LCEND https://leetcode.com/problems/two-sum/\n"
+        );
     }
 }
